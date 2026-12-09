@@ -6,7 +6,7 @@
 
 import { AboutSlint, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { LunaButton, ButtonKind, IconButton, TextField, ErrorLine, Icon, Segmented, Checkbox } from "controls.slint";
+import { LunaButton, ButtonKind, ClippedText, IconButton, TextField, ErrorLine, Icon, Segmented, Checkbox } from "controls.slint";
 
 export struct CustomField {
     label: string,
@@ -284,6 +284,7 @@ export component SettingsView inherits Rectangle {
                                 width: 220px;
                                 label: "Thumbnail colour";
                                 options: ["Rec.709", "None", "LUT"];
+                                tips: ["", "The camera's log, unconverted", ""];
                                 selected: SettingsState.colour;
                                 changed(i) => {
                                     SettingsState.set-colour(i);
@@ -310,11 +311,8 @@ export component SettingsView inherits Rectangle {
                                 padding: 5px;
                                 padding-left: 12px;
                                 spacing: 8px;
-                                Text {
+                                ClippedText {
                                     text: SettingsState.lut-name;
-                                    color: Theme.text;
-                                    vertical-alignment: center;
-                                    overflow: elide;
                                     horizontal-stretch: 1;
                                 }
 
@@ -436,6 +434,7 @@ export component SettingsView inherits Rectangle {
                         padding-left: 90px;
                         Checkbox {
                             text: "Camera look";
+                            tip: "Use the LUT stored in the clip when it has one";
                             checked: SettingsState.camera-look;
                             toggled(on) => {
                                 SettingsState.set-camera-look(on);
@@ -454,11 +453,8 @@ export component SettingsView inherits Rectangle {
                                 padding: 5px;
                                 padding-left: 12px;
                                 spacing: 8px;
-                                Text {
+                                ClippedText {
                                     text: SettingsState.output-dir;
-                                    color: Theme.text;
-                                    vertical-alignment: center;
-                                    overflow: elide;
                                     horizontal-stretch: 1;
                                 }
 
@@ -477,6 +473,7 @@ export component SettingsView inherits Rectangle {
                         padding-left: 90px;
                         Checkbox {
                             text: "Also save on the source drive";
+                            tip: "Also write the report to a Luna folder at the root of each source drive";
                             checked: SettingsState.copy-to-source;
                             toggled(on) => {
                                 SettingsState.set-copy-to-source(on);
@@ -488,6 +485,7 @@ export component SettingsView inherits Rectangle {
                         padding-left: 90px;
                         Checkbox {
                             text: "Show problems in reports";
+                            tip: "Print clip warnings and unreadable files in the report";
                             checked: SettingsState.show-problems;
                             toggled(on) => {
                                 SettingsState.set-show-problems(on);
@@ -499,6 +497,7 @@ export component SettingsView inherits Rectangle {
                         padding-left: 90px;
                         Checkbox {
                             text: "Right-click menu";
+                            tip: "Add \"Create Luna report\" to the right-click menu on folders and drives";
                             checked: SettingsState.shell-menu;
                             toggled(on) => {
                                 SettingsState.set-shell-menu(on);
@@ -556,10 +555,9 @@ export component SettingsView inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             spacing: 8px;
-                            Text {
+                            ClippedText {
                                 text: SettingsState.has-logo ? SettingsState.logo-name : "PNG, JPEG or SVG";
                                 color: Theme.text-muted;
-                                overflow: elide;
                                 max-width: 200px;
                             }
 
@@ -663,6 +661,7 @@ export component SettingsView inherits Rectangle {
                                     IconButton {
                                         icon: @image-url("icons/caret-up.svg");
                                         label: "Move field " + (i + 1) + " up";
+                                        tip: "Move up";
                                         enabled: i > 0;
                                         clicked => {
                                             SettingsState.move-up(i);
@@ -676,6 +675,7 @@ export component SettingsView inherits Rectangle {
                                     IconButton {
                                         icon: @image-url("icons/caret-down.svg");
                                         label: "Move field " + (i + 1) + " down";
+                                        tip: "Move down";
                                         enabled: i < SettingsState.fields.length - 1;
                                         clicked => {
                                             SettingsState.move-down(i);
@@ -690,6 +690,7 @@ export component SettingsView inherits Rectangle {
                                         icon: @image-url("icons/trash.svg");
                                         danger: true;
                                         label: "Remove field " + (i + 1);
+                                        tip: "Remove field";
                                         clicked => {
                                             SettingsState.remove-field(i);
                                         }

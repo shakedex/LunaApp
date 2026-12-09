@@ -10,6 +10,9 @@ Decoders: luna-decoders `ee114b6`.
   asks whether to add it; Settings → Right-click menu turns it on and off.
 - **New:** One report from several folders in the window: each folder dropped is added
   to the list, and × takes one out.
+- **New:** Tooltips on icon buttons, on paths and names cut off with "…", on Open PDF,
+  Open HTML, Open CSV and Show in folder (the file or folder), and on the Settings
+  switches whose label doesn't say what they do.
 - **Fixed:** Screen readers read a text field's contents once, not twice.
 - **Changed:** MXF clips that are clip-wrapped or have an unusable index no longer need
   attention; the run log still notes it.
