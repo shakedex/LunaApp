@@ -15,8 +15,67 @@ export component Icon inherits Image {
     accessible-role: none;
 }
 
+// A tooltip's box, in Luna's colours. Goes inside `Tooltip { }`.
+export component TipBox inherits Rectangle {
+    in property <string> text;
+
+    background: Theme.raised;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.line-strong;
+    drop-shadow-blur: 8px;
+    drop-shadow-color: #00000066;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 5px;
+        padding-bottom: 5px;
+        Text {
+            text: root.text;
+            max-width: 320px;
+            font-family: Theme.font;
+            font-size: Theme.size-body;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// One line of text cut off with "…" when it doesn't fit; hovering it then
+// shows the whole line.
+export component ClippedText {
+    in property <string> text;
+    in property <color> color: Theme.text;
+    in property <int> font-weight: 400;
+    in property <length> font-size: Theme.size-body;
+
+    min-width: 0;
+    preferred-width: line.preferred-width;
+    min-height: line.preferred-height;
+
+    line := Text {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        color: root.color;
+        font-weight: root.font-weight;
+        font-size: root.font-size;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    if line.preferred-width > root.width: Tooltip {
+        TipBox {
+            text: root.text;
+        }
+    }
+}
+
 export component LunaButton {
     in property <string> text;
+    // Shown on hover, when set.
+    in property <string> tip;
     in property <image> icon;
     in property <ButtonKind> kind: ButtonKind.secondary;
     in property <bool> enabled: true;
@@ -100,6 +159,12 @@ export component LunaButton {
         }
     }
 
+    if root.tip != "": Tooltip {
+        TipBox {
+            text: root.tip;
+        }
+    }
+
     Rectangle {
         x: -3px;
         y: -3px;
@@ -117,6 +182,8 @@ export component IconButton {
     in property <image> icon;
     in property <bool> danger;
     in property <string> label;
+    // Shown on hover; the label unless set.
+    in property <string> tip: root.label;
     in property <bool> enabled: true;
     callback clicked;
 
@@ -161,6 +228,12 @@ export component IconButton {
         mouse-cursor: root.enabled ? pointer : default;
         clicked => {
             root.clicked();
+        }
+    }
+
+    if root.tip != "": Tooltip {
+        TipBox {
+            text: root.tip;
         }
     }
 
@@ -242,6 +315,8 @@ export component TextField {
 // Two mutually exclusive options, e.g. Light / Dark.
 export component Segmented {
     in property <[string]> options;
+    // Shown on hover over each option; "" for none.
+    in property <[string]> tips;
     in property <int> selected;
     in property <string> label;
     callback changed(int);
@@ -281,6 +356,12 @@ export component Segmented {
                 mouse-cursor: pointer;
                 clicked => {
                     root.changed(i);
+                }
+            }
+
+            if root.tips[i] != "": Tooltip {
+                TipBox {
+                    text: root.tips[i];
                 }
             }
         }
@@ -366,6 +447,8 @@ export component ErrorLine {
 // A box to tick, with its label beside it; the label toggles it too.
 export component Checkbox {
     in property <string> text;
+    // Shown on hover, when set.
+    in property <string> tip;
     in property <bool> checked;
     callback toggled(bool);
 
@@ -408,6 +491,12 @@ export component Checkbox {
         mouse-cursor: pointer;
         clicked => {
             root.toggled(!root.checked);
+        }
+    }
+
+    if root.tip != "": Tooltip {
+        TipBox {
+            text: root.tip;
         }
     }
 }

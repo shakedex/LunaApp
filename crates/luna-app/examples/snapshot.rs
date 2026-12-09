@@ -12,8 +12,10 @@ use luna_app::ui::{Component, CustomField, MainWindow, Phase, SettingsState, Sou
 use slint::platform::software_renderer::{
     MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType,
 };
-use slint::platform::{Platform, WindowAdapter};
-use slint::{ComponentHandle, ModelRc, PhysicalSize, PlatformError, SharedString, VecModel};
+use slint::platform::{Platform, WindowAdapter, WindowEvent};
+use slint::{
+    ComponentHandle, LogicalPosition, ModelRc, PhysicalSize, PlatformError, SharedString, VecModel,
+};
 
 /// Hands out a fresh software window for each component; the last one made is
 /// the one drawn.
@@ -262,7 +264,85 @@ fn main() {
         );
         m.hide().unwrap();
     }
+
+    // Tooltips: the pointer rests on a control until its tooltip shows.
+    type Tip = (&'static str, Screen, (f32, f32));
+    let tips: [Tip; 6] = [
+        ("9a-tip-settings", |_| {}, (689.0, 22.0)),
+        (
+            "9b-tip-open-pdf",
+            |m| {
+                m.set_phase(Phase::Done);
+                m.set_summary("25 clips".into());
+            },
+            (TIP_OPEN_PDF.0, TIP_OPEN_PDF.1),
+        ),
+        (
+            "9c-tip-clipped-path",
+            |m| {
+                m.set_phase(Phase::Picked);
+                m.set_sources(rows(&[
+                    (r"A001_R2KL", r"D:\SHOOT_DAY_12\A001_R2KL"),
+                    (
+                        r"B001_R3PQ",
+                        r"E:\Volumes\Shoot day 12 second unit backup\CAMERA_B\B001_R3PQ",
+                    ),
+                ]));
+            },
+            (TIP_PATH.0, TIP_PATH.1),
+        ),
+        (
+            "9d-tip-camera-look",
+            |m| {
+                let state = m.global::<SettingsState>();
+                state.set_output_dir(r"C:\Users\dana\Documents\Luna Reports".into());
+                state.set_camera_look(true);
+                m.set_settings_open(true);
+            },
+            (TIP_CAMERA_LOOK.0, TIP_CAMERA_LOOK.1),
+        ),
+        (
+            "9e-tip-clipped-destination",
+            |m| {
+                let state = m.global::<SettingsState>();
+                state.set_output_dir(r"C:\Users\dana\Documents\Luna Reports".into());
+                m.set_settings_open(true);
+            },
+            (TIP_DESTINATION.0, TIP_DESTINATION.1),
+        ),
+        (
+            "9f-tip-colour-none",
+            |m| m.set_settings_open(true),
+            (TIP_NONE.0, TIP_NONE.1),
+        ),
+    ];
+    for (name, setup, (x, y)) in tips {
+        let m = MainWindow::new().unwrap();
+        m.set_pdf_name("Luna Report 2026-10-16 1334.pdf".into());
+        m.set_source_name("SHOOT_DAY_12".into());
+        m.set_header_production("Night Shift".into());
+        setup(&m);
+        m.show().unwrap();
+        let window = platform.last_window();
+        window.set_size(PhysicalSize::new(size.0, size.1));
+        draw(&m, &mut moon, &mut sky, size, 0.0);
+        snap(&window, size, &dir.join(format!("{name}-before.ppm")));
+        window.dispatch_event(WindowEvent::PointerMoved {
+            position: LogicalPosition::new(x, y),
+        });
+        slint::platform::update_timers_and_animations();
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        snap(&window, size, &dir.join(format!("{name}.ppm")));
+        m.hide().unwrap();
+    }
 }
+
+// Where the pointer rests for each tooltip screen, in the 880 × 640 window.
+const TIP_OPEN_PDF: (f32, f32) = (372.0, 513.0);
+const TIP_PATH: (f32, f32) = (500.0, 408.0);
+const TIP_CAMERA_LOOK: (f32, f32) = (190.0, 401.0);
+const TIP_DESTINATION: (f32, f32) = (230.0, 442.0);
+const TIP_NONE: (f32, f32) = (256.0, 360.0);
 
 /// The sky and the Moon as the app would draw them for this window's state,
 /// once it's laid out. The sky turns with the Moon, much more slowly.

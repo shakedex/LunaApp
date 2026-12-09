@@ -3,7 +3,7 @@
 // own title bar; Settings takes the moon's place while it's open.
 
 import { Theme } from "theme.slint";
-import { LunaButton, ButtonKind, ErrorLine, Icon, IconButton, TextField } from "controls.slint";
+import { LunaButton, ButtonKind, ClippedText, ErrorLine, Icon, IconButton, TextField, TipBox } from "controls.slint";
 import { SettingsView, SettingsState, CustomField } from "settings.slint";
 
 // One picked folder on the picked screen.
@@ -17,6 +17,8 @@ export enum Phase { idle, picked, running, done, failed, cancelled }
 // A quiet text link: the secondary actions under the moon.
 component TextLink {
     in property <string> text;
+    // Shown on hover, when set.
+    in property <string> tip;
     in property <color> color: Theme.text-muted;
     callback clicked;
 
@@ -37,6 +39,12 @@ component TextLink {
         mouse-cursor: pointer;
         clicked => {
             root.clicked();
+        }
+    }
+
+    if root.tip != "": Tooltip {
+        TipBox {
+            text: root.tip;
         }
     }
 }
@@ -118,6 +126,12 @@ component WindowButton {
             root.clicked();
         }
     }
+
+    Tooltip {
+        TipBox {
+            text: root.label;
+        }
+    }
 }
 
 // A labelled control in the bottom bar: what it is, and what it's set to.
@@ -131,11 +145,10 @@ component FieldBox inherits VerticalLayout {
     spacing: 4px;
     width: 150px;
 
-    Text {
+    ClippedText {
         text: root.label;
         font-size: Theme.size-small;
         color: Theme.text-faint;
-        overflow: elide;
     }
 
     TextField {
@@ -451,21 +464,16 @@ export component MainWindow inherits Window {
                                         padding-left: 14px;
                                         padding-right: 4px;
                                         spacing: 12px;
-                                        Text {
+                                        ClippedText {
                                             text: row.name;
                                             width: 160px;
                                             font-weight: 600;
-                                            color: Theme.text;
-                                            vertical-alignment: center;
-                                            overflow: elide;
                                         }
 
-                                        Text {
+                                        ClippedText {
                                             text: row.path;
                                             horizontal-stretch: 1;
                                             color: Theme.text-muted;
-                                            vertical-alignment: center;
-                                            overflow: elide;
                                         }
 
                                         VerticalLayout {
@@ -473,6 +481,7 @@ export component MainWindow inherits Window {
                                             IconButton {
                                                 icon: @image-url("icons/x.svg");
                                                 label: "Remove " + row.name;
+                                                tip: "Remove";
                                                 clicked => {
                                                     root.remove-source(i);
                                                 }
@@ -543,6 +552,7 @@ export component MainWindow inherits Window {
 
                 if root.phase == Phase.done: LunaButton {
                     text: "Open PDF";
+                    tip: root.pdf-name;
                     kind: ButtonKind.primary;
                     large: true;
                     clicked => {
@@ -597,6 +607,7 @@ export component MainWindow inherits Window {
                 padding-top: 12px;
                 TextLink {
                     text: "Open HTML";
+                    tip: root.html-name;
                     clicked => {
                         root.open-html();
                     }
@@ -604,6 +615,7 @@ export component MainWindow inherits Window {
 
                 TextLink {
                     text: "Open CSV";
+                    tip: root.csv-name;
                     clicked => {
                         root.open-csv();
                     }
@@ -611,6 +623,7 @@ export component MainWindow inherits Window {
 
                 TextLink {
                     text: "Show in folder";
+                    tip: root.folder;
                     clicked => {
                         root.show-folder();
                     }
