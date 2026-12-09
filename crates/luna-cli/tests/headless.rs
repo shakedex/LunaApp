@@ -32,10 +32,19 @@ fn two_cameras() -> tempfile::TempDir {
     ])
 }
 
-/// Runs `luna-cli` with its logs in a fresh folder, returned with the output.
+/// `luna-cli` reading its settings from `config`, never the saved ones.
+fn cli(config: &Path) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_luna-cli"));
+    cmd.env("LUNA_CONFIG_DIR", config);
+    cmd
+}
+
+/// Runs `luna-cli` with default settings and its logs in a fresh folder,
+/// returned with the output.
 fn luna_logged(args: &[&str]) -> (Output, tempfile::TempDir) {
+    let config = tempfile::tempdir().unwrap();
     let logs = tempfile::tempdir().unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_luna-cli"))
+    let out = cli(config.path())
         .args(args)
         .env("LUNA_LOG_DIR", logs.path())
         .output()
@@ -219,28 +228,34 @@ fn plain_output_prints_pdf_then_summary() {
     assert!(lines.next().unwrap().contains("need attention"));
 }
 
-/// `dirs` reads the Windows config folder through the shell API, not
-/// `APPDATA`, so this checks the real settings file is byte-for-byte the same
-/// after a run with overrides (the run only ever reads it).
+/// A run with overrides only ever reads the settings file: it is
+/// byte-for-byte the same afterwards.
 #[test]
 fn saved_settings_untouched() {
-    let settings =
-        luna_core::settings::SettingsStore::platform().map(|s| s.dir().join("settings.toml"));
-    let before = settings.as_ref().and_then(|p| std::fs::read(p).ok());
+    let config = tempfile::tempdir().unwrap();
+    let settings = config.path().join("settings.toml");
+    let before = "production = \"Saved\"
+";
+    std::fs::write(&settings, before).unwrap();
     let src = two_cameras();
     let out_dir = tempfile::tempdir().unwrap();
-    luna(&[
-        "report",
-        s(src.path()),
-        "--output",
-        s(out_dir.path()),
-        "--production",
-        "Override",
-        "--field",
-        "Day=9",
-    ]);
-    let after = settings.as_ref().and_then(|p| std::fs::read(p).ok());
-    assert_eq!(before, after);
+    let logs = tempfile::tempdir().unwrap();
+    let out = cli(config.path())
+        .args([
+            "report",
+            s(src.path()),
+            "--output",
+            s(out_dir.path()),
+            "--production",
+            "Override",
+            "--field",
+            "Day=9",
+        ])
+        .env("LUNA_LOG_DIR", logs.path())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(std::fs::read_to_string(&settings).unwrap(), before);
 }
 
 /// The text between `open` and `close` after every occurrence of `open`.
@@ -316,7 +331,8 @@ fn unwritable_log_dir_keeps_exit_code() {
     std::fs::write(&not_a_dir, "x").unwrap();
     let out_b = tempfile::tempdir().unwrap();
     let b = args(out_b.path());
-    let blocked = Command::new(env!("CARGO_BIN_EXE_luna-cli"))
+    let config = tempfile::tempdir().unwrap();
+    let blocked = cli(config.path())
         .args(&b)
         .env("LUNA_LOG_DIR", &not_a_dir)
         .output()

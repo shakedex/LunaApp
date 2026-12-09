@@ -30,13 +30,17 @@ struct Server {
     next: u64,
     /// The server's `LUNA_LOG_DIR`, so tests never log into the real folder.
     logs: tempfile::TempDir,
+    /// The server's `LUNA_CONFIG_DIR`, so tests never read the saved settings.
+    _config: tempfile::TempDir,
 }
 
 impl Server {
     fn start() -> Server {
         let logs = tempfile::tempdir().unwrap();
+        let config = tempfile::tempdir().unwrap();
         let mut child = Command::new(env!("CARGO_BIN_EXE_luna-cli"))
             .arg("mcp")
+            .env("LUNA_CONFIG_DIR", config.path())
             .env("LUNA_WORKER_TEST_HOOKS", "1")
             .env("LUNA_LOG_DIR", logs.path())
             .stdin(Stdio::piped())
@@ -59,6 +63,7 @@ impl Server {
             lines,
             next: 0,
             logs,
+            _config: config,
         };
         s.request(
             "initialize",

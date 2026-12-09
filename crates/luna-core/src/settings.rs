@@ -160,9 +160,13 @@ struct CustomEntry {
 }
 
 impl SettingsStore {
-    /// `<config dir>/Luna`; `None` when the platform has no config folder.
+    /// `LUNA_CONFIG_DIR` when set, else `<config dir>/Luna`; `None` when the
+    /// platform has no config folder.
     pub fn platform() -> Option<Self> {
-        dirs::config_dir().map(|d| Self::at(d.join("Luna")))
+        match std::env::var_os("LUNA_CONFIG_DIR") {
+            Some(dir) if !dir.is_empty() => Some(Self::at(dir)),
+            _ => dirs::config_dir().map(|d| Self::at(d.join("Luna"))),
+        }
     }
 
     pub fn at(dir: impl Into<PathBuf>) -> Self {
