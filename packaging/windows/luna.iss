@@ -38,6 +38,9 @@ CloseApplications=force
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; Asked on the first install only: an update never adds it back after it was
+; turned off in Settings, and existing users turn it on there.
+Name: "rightclickmenu"; Description: "Add ""Create Luna report"" to the right-click menu"; Check: IsFirstInstall
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
@@ -48,7 +51,23 @@ Name: "{autoprograms}\Luna"; Filename: "{app}\Luna.exe"; IconFilename: "{app}\lu
 Name: "{autodesktop}\Luna"; Filename: "{app}\Luna.exe"; IconFilename: "{app}\luna.ico"; Tasks: desktopicon
 
 [Run]
+; The entry is per user: added as the user who ran setup, not as the admin.
+Filename: "{app}\Luna.exe"; Parameters: "--install-menu"; Tasks: rightclickmenu; Flags: runasoriginaluser
 Filename: "{app}\Luna.exe"; Description: "{cm:LaunchProgram,Luna}"; Flags: nowait postinstall skipifsilent
 ; After a silent update, reopen Luna as the user, not elevated (an elevated
 ; window can't take drag-and-drop from Explorer).
 Filename: "{app}\Luna.exe"; Flags: nowait skipifnotsilent runasoriginaluser
+
+[UninstallRun]
+Filename: "{app}\Luna.exe"; Parameters: "--remove-menu"; RunOnceId: "RemoveMenu"; Flags: runhidden
+
+[Code]
+// No earlier Luna on this machine, for this user or for all users.
+function IsFirstInstall: Boolean;
+var
+  Key: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{1CD08BD5-ECEF-41A7-94A3-7267F9CB698D}_is1';
+  Result := not (RegKeyExists(HKLM64, Key) or RegKeyExists(HKLM32, Key)
+    or RegKeyExists(HKCU, Key));
+end;

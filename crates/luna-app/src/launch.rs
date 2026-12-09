@@ -1,6 +1,6 @@
 //! The run handed over at launch (`Luna report <folders…> [options]`).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use luna_core::cli::ReportArgs;
 use luna_core::run::RunRequest;
@@ -18,19 +18,19 @@ impl LaunchRun {
         Self(args)
     }
 
-    /// The first folder, the one the window shows.
-    pub fn source(&self) -> Option<&Path> {
-        self.0.sources.first().map(PathBuf::as_path)
+    /// The launch's folders, the ones the window shows.
+    pub fn sources(&self) -> &[PathBuf] {
+        &self.0.sources
     }
 
-    /// The run for `source` with the command line laid over `settings`;
-    /// `None` when `source` isn't this launch's folder.
+    /// The run for `sources` with the command line laid over `settings`;
+    /// `None` when `sources` aren't this launch's folders.
     pub fn request(
         &self,
-        source: &Path,
+        sources: &[PathBuf],
         settings: &Settings,
     ) -> Option<Result<RunRequest, String>> {
-        (self.source() == Some(source)).then(|| self.0.clone().into_request(settings))
+        (self.sources() == sources).then(|| self.0.clone().into_request(settings))
     }
 }
 
@@ -63,7 +63,7 @@ mod tests {
     fn a_rerun_uses_what_was_changed_in_the_window() {
         let run = launch(&["/clips"]);
         let r = run
-            .request(Path::new("/clips"), &edited())
+            .request(&[PathBuf::from("/clips")], &edited())
             .unwrap()
             .unwrap();
         assert_eq!(r.settings.production, "Typed in the window");
@@ -83,7 +83,7 @@ mod tests {
             "/reports",
         ]);
         let r = run
-            .request(Path::new("/clips"), &edited())
+            .request(&[PathBuf::from("/clips")], &edited())
             .unwrap()
             .unwrap();
         assert_eq!(r.settings.production, "From the command line");
@@ -96,7 +96,10 @@ mod tests {
     fn keeps_the_folders_cameras_and_name() {
         let run = launch(&["/a", "/b", "--camera", "A", "--name", "Day 3"]);
         let r = run
-            .request(Path::new("/a"), &Settings::default())
+            .request(
+                &[PathBuf::from("/a"), PathBuf::from("/b")],
+                &Settings::default(),
+            )
             .unwrap()
             .unwrap();
         assert_eq!(r.sources, [PathBuf::from("/a"), PathBuf::from("/b")]);
@@ -107,14 +110,14 @@ mod tests {
     #[test]
     fn another_folder_is_not_this_launch() {
         let run = launch(&["/clips"]);
-        assert!(run.request(Path::new("/other"), &edited()).is_none());
+        assert!(run.request(&[PathBuf::from("/other")], &edited()).is_none());
     }
 
     #[test]
     fn an_unreadable_logo_is_an_error() {
         let run = launch(&["/clips", "--logo", "/no/such/logo.png"]);
         let err = run
-            .request(Path::new("/clips"), &Settings::default())
+            .request(&[PathBuf::from("/clips")], &Settings::default())
             .unwrap()
             .unwrap_err();
         assert!(

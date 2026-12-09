@@ -11,7 +11,8 @@ Native Rust app (Windows + macOS) that makes camera reports.
 ## Rules
 
 - Add dependencies with `cargo add` (latest), never by hand-writing versions.
-- Slint lives only in `luna-app`; platform APIs only in `luna-decode` and `luna-update`.
+- Slint lives only in `luna-app`; platform APIs only in `luna-decode`, `luna-update`
+  and `luna-shell`.
 - Camera files never enter the repository.
 - Every change users or the release would notice gets a line under
   **Unreleased** in `CHANGELOG.md`, in the same commit.

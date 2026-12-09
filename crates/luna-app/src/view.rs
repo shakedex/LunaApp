@@ -1,7 +1,7 @@
 //! What the main window shows for a given [`Flow`], as plain strings and
 //! numbers. Kept free of Slint types so it can be unit tested.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::flow::{Flow, FlowState, Progress};
 
@@ -16,14 +16,25 @@ pub enum ViewPhase {
     Cancelled,
 }
 
+/// One picked folder.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SourceRow {
+    /// The folder's own name, e.g. `A001_R2KL`.
+    pub name: String,
+    /// The folder in full.
+    pub path: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MainView {
     pub phase: ViewPhase,
-    /// The picked source folder, in full.
+    /// The picked folder in full, or several folders' names.
     pub source: String,
-    /// Just the source folder's own name, e.g. `A001_R2KL`.
+    /// The picked folders' own names, e.g. `A001_R2KL` or `A001_R2KL, B001_R3PQ`.
     pub source_name: String,
-    /// Why the last pick was rejected (Idle only).
+    /// Every picked folder (Picked only).
+    pub sources: Vec<SourceRow>,
+    /// Why the last folder offered was rejected (Idle and Picked).
     pub source_error: String,
     pub files_found: String,
     pub clips_done: String,
@@ -54,17 +65,23 @@ pub fn main_view(flow: &Flow) -> MainView {
             v.phase = ViewPhase::Idle;
             v.source_error = error.clone().unwrap_or_default();
         }
-        FlowState::SourcePicked { source } => {
+        FlowState::SourcePicked { sources, error } => {
             v.phase = ViewPhase::Picked;
-            v.source = source.display().to_string();
-            v.source_name = file_name(source);
+            fill_sources(&mut v, sources);
+            v.sources = sources
+                .iter()
+                .map(|p| SourceRow {
+                    name: file_name(p),
+                    path: p.display().to_string(),
+                })
+                .collect();
+            v.source_error = error.clone().unwrap_or_default();
         }
         FlowState::Running {
-            source, progress, ..
+            sources, progress, ..
         } => {
             v.phase = ViewPhase::Running;
-            v.source = source.display().to_string();
-            v.source_name = file_name(source);
+            fill_sources(&mut v, sources);
             fill_counts(&mut v, progress);
             v.cancelling = progress.cancelling;
             match progress.clips_total {
@@ -87,17 +104,28 @@ pub fn main_view(flow: &Flow) -> MainView {
             v.folder = outcome.folder.display().to_string();
             v.copy_error = outcome.copy_error.clone();
         }
-        FlowState::Failed { source, message } => {
+        FlowState::Failed { sources, message } => {
             v.phase = ViewPhase::Failed;
-            v.source = source.display().to_string();
+            fill_sources(&mut v, sources);
             v.failure = message.clone();
         }
-        FlowState::Cancelled { source } => {
+        FlowState::Cancelled { sources } => {
             v.phase = ViewPhase::Cancelled;
-            v.source = source.display().to_string();
+            fill_sources(&mut v, sources);
         }
     }
     v
+}
+
+fn fill_sources(v: &mut MainView, sources: &[PathBuf]) {
+    let paths: Vec<String> = sources.iter().map(|p| p.display().to_string()).collect();
+    let names: Vec<String> = sources.iter().map(|p| file_name(p)).collect();
+    v.source_name = names.join(", ");
+    // One folder in full; several by name, as the paths don't fit one line.
+    v.source = match paths.as_slice() {
+        [one] => one.clone(),
+        _ => v.source_name.clone(),
+    };
 }
 
 fn fill_counts(v: &mut MainView, p: &Progress) {
@@ -187,6 +215,21 @@ mod tests {
         assert_eq!(v.phase, ViewPhase::Picked);
         assert_eq!(v.source_name, "A001_R2KL");
         assert!(v.source.ends_with("A001_R2KL") && v.source.starts_with("cards"));
+    }
+
+    #[test]
+    fn picked_lists_each_folder_and_a_rejection() {
+        let mut f = Flow::new();
+        f.add_sources(vec![
+            Ok(PathBuf::from("cards").join("A001")),
+            Ok(PathBuf::from("cards").join("B001")),
+            Err("x.mov is a file".into()),
+        ]);
+        let v = main_view(&f);
+        let names: Vec<&str> = v.sources.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(names, ["A001", "B001"]);
+        assert_eq!(v.source_name, "A001, B001");
+        assert_eq!(v.source_error, "x.mov is a file");
     }
 
     #[test]

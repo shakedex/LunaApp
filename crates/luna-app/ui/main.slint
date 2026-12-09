@@ -6,6 +6,12 @@ import { Theme } from "theme.slint";
 import { LunaButton, ButtonKind, ErrorLine, Icon, IconButton, TextField } from "controls.slint";
 import { SettingsView, SettingsState, CustomField } from "settings.slint";
 
+// One picked folder on the picked screen.
+export struct SourceRow {
+    name: string,
+    path: string,
+}
+
 export enum Phase { idle, picked, running, done, failed, cancelled }
 
 // A quiet text link: the secondary actions under the moon.
@@ -162,6 +168,8 @@ export component MainWindow inherits Window {
     in property <string> source;
     in property <string> source-name;
     in property <string> source-error;
+    // Every picked folder; the list shows when there are several.
+    in property <[SourceRow]> sources;
     in property <string> files-found;
     in property <string> clips-done;
     in property <string> clips-total;
@@ -186,6 +194,7 @@ export component MainWindow inherits Window {
     in property <bool> update-pending;
 
     callback pick-folder();
+    callback remove-source(int);
     callback start();
     callback cancel();
     callback open-pdf();
@@ -208,7 +217,9 @@ export component MainWindow inherits Window {
 
     property <bool> waiting: (root.phase == Phase.idle || root.phase == Phase.picked) && !root.settings-open;
     // The engraved Moon's square: the Moon takes 72% of it, the dial 84%.
-    out property <length> moon-box: 300px;
+    // Smaller while several folders are listed under it.
+    property <bool> several: root.phase == Phase.picked && root.sources.length > 1;
+    out property <length> moon-box: root.several ? 200px : 300px;
     // Where the Moon's centre is, for the sky drawn behind it.
     out property <length> moon-x: moon-frame.absolute-position.x + moon-frame.width / 2;
     out property <length> moon-y: moon-frame.absolute-position.y + moon-frame.height / 2;
@@ -375,9 +386,10 @@ export component MainWindow inherits Window {
             // What is happening, in one line, and its detail.
             VerticalLayout {
                 spacing: 8px;
+                vertical-stretch: 0;
                 Text {
                     text: root.phase == Phase.idle ? (root.drag-hover ? "Release to use this folder" : "Drop a camera folder")
-                        : root.phase == Phase.picked ? root.source-name
+                        : root.phase == Phase.picked ? (root.several ? root.sources.length + " folders" : root.source-name)
                         : root.phase == Phase.running ? (root.cancelling ? "Stopping"
                             : root.indeterminate ? "Looking for clips"
                             : root.clips-done + " of " + root.clips-total + " clips")
@@ -391,7 +403,7 @@ export component MainWindow inherits Window {
                     overflow: elide;
                 }
 
-                Text {
+                if !root.several: Text {
                     text: root.phase == Phase.idle ? "or click anywhere to choose one"
                         : root.phase == Phase.picked ? root.source
                         : root.phase == Phase.running ? (root.has-problems ? root.problems + " need attention" : root.source)
@@ -406,7 +418,84 @@ export component MainWindow inherits Window {
                     wrap: word-wrap;
                 }
 
-                if root.source-error != "" && root.phase == Phase.idle: HorizontalLayout {
+                // One row per folder: its name, where it is, and × to take it out.
+                if root.several: HorizontalLayout {
+                    alignment: center;
+                    padding-top: 6px;
+                    // A solid panel, so the list reads apart from the star chart.
+                    Rectangle {
+                        width: 540px;
+                        height: min(root.sources.length, 4) * 36px + 2px;
+                        background: Theme.surface;
+                        border-width: 1px;
+                        border-color: Theme.line-strong;
+                        border-radius: Theme.radius-large;
+                        clip: true;
+
+                        list := Flickable {
+                            x: 1px;
+                            y: 1px;
+                            width: parent.width - 2px;
+                            height: parent.height - 2px;
+                            content-height: root.sources.length * 36px;
+                            VerticalLayout {
+                                for row[i] in root.sources: Rectangle {
+                                    height: 36px;
+                                    // A hairline between rows.
+                                    if i > 0: Rectangle {
+                                        y: 0;
+                                        height: 1px;
+                                        background: Theme.line;
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 4px;
+                                        spacing: 12px;
+                                        Text {
+                                            text: row.name;
+                                            width: 160px;
+                                            font-weight: 600;
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+
+                                        Text {
+                                            text: row.path;
+                                            horizontal-stretch: 1;
+                                            color: Theme.text-muted;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+
+                                        VerticalLayout {
+                                            alignment: center;
+                                            IconButton {
+                                                icon: @image-url("icons/x.svg");
+                                                label: "Remove " + row.name;
+                                                clicked => {
+                                                    root.remove-source(i);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Past four rows the list scrolls; the bar says so.
+                        if list.content-height > list.height: Rectangle {
+                            x: parent.width - 5px;
+                            y: 1px + (-list.content-y) * list.height / list.content-height;
+                            width: 3px;
+                            height: list.height * list.height / list.content-height;
+                            border-radius: 1.5px;
+                            background: Theme.text-faint;
+                        }
+                    }
+                }
+
+                if root.source-error != "" && (root.phase == Phase.idle || root.phase == Phase.picked): HorizontalLayout {
                     alignment: center;
                     ErrorLine {
                         max-width: 420px;

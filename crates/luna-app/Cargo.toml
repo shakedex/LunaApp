@@ -8,6 +8,7 @@ license.workspace = true
 clap = "4.6.7"
 luna-core = { path = "../luna-core" }
 luna-log = { path = "../luna-log" }
+luna-shell = { version = "2026.11.0", path = "../luna-shell" }
 luna-update = { path = "../luna-update" }
 luna-worker = { path = "../luna-worker" }
 open = "5.4.4"
