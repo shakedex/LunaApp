@@ -3725,6 +3725,7 @@ dependencies = [
  "i-slint-backend-winit",
  "luna-core",
  "luna-log",
+ "luna-shell",
  "luna-update",
  "luna-worker",
  "muda 0.22.2",
@@ -3848,6 +3849,16 @@ dependencies = [
  "typst-kit",
  "typst-layout",
  "typst-pdf",
+]
+
+[[package]]
+name = "luna-shell"
+version = "2026.11.0"
+dependencies = [
+ "cc",
+ "tracing",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
 ]
 
 [[package]]

@@ -4,6 +4,12 @@
 
 Decoders: luna-decoders `ee114b6`.
 
+- **New:** "Create Luna report" in the right-click menu on folders and drives: Explorer
+  (on Windows 11 under Show more options) and Finder (Quick Actions). Several selected
+  folders open as one report, in the Luna that's already open. The Windows installer
+  asks whether to add it; Settings → Right-click menu turns it on and off.
+- **New:** One report from several folders in the window: each folder dropped is added
+  to the list, and × takes one out.
 - **Fixed:** Screen readers read a text field's contents once, not twice.
 - **Changed:** MXF clips that are clip-wrapped or have an unusable index no longer need
   attention; the run log still notes it.

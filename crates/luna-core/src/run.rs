@@ -74,10 +74,16 @@ pub struct RunRequest {
 }
 
 impl RunRequest {
-    /// One folder, every camera, the given settings: what the window starts.
+    /// One folder, every camera, the given settings.
     pub fn folder(source: PathBuf, settings: Settings) -> Self {
+        Self::folders(vec![source], settings)
+    }
+
+    /// Folders for one report, every camera, the given settings: what the
+    /// window starts.
+    pub fn folders(sources: Vec<PathBuf>, settings: Settings) -> Self {
         Self {
-            sources: vec![source],
+            sources,
             cameras: Vec::new(),
             settings,
             name: None,

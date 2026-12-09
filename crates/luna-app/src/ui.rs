@@ -34,14 +34,21 @@ thread_local! {
     static UPDATE_SINK: RefCell<Weak<App>> = const { RefCell::new(Weak::new()) };
 }
 
+thread_local! {
+    /// The app the right-click menu's folders go to, on the UI thread.
+    static MENU_APP: RefCell<Weak<App>> = const { RefCell::new(Weak::new()) };
+}
+
 /// Opens the main window and runs the event loop until it closes. With
 /// `check_updates`, a packaged build also starts the update library. A
 /// `preset` (from `Luna.exe report …`) starts that run as soon as the window
-/// shows; an error in it opens the window idle, showing the error.
+/// shows; an error in it opens the window idle, showing the error. With
+/// `shell_menu`, folders sent from the right-click menu are picked.
 pub fn run(
     backend: Arc<dyn RunBackend>,
     store: Rc<dyn SettingsStore>,
     check_updates: bool,
+    shell_menu: bool,
     preset: Option<Result<LaunchRun, String>>,
 ) -> Result<(), slint::PlatformError> {
     select_backend()?;
@@ -101,6 +108,20 @@ pub fn run(
     if check_updates {
         app.start_updates();
     }
+    // Folders from the right-click menu; a Luna started by it (Windows:
+    // `-Embedding`) opens idle and gets them here.
+    let _menu_listener = shell_menu.then(|| {
+        MENU_APP.with(|a| *a.borrow_mut() = Rc::downgrade(&app));
+        luna_shell::listen(|folders| {
+            let _ = slint::invoke_from_event_loop(move || {
+                MENU_APP.with(|a| {
+                    if let Some(app) = a.borrow().upgrade() {
+                        app.receive(folders);
+                    }
+                });
+            });
+        })
+    });
     let ended = slint::run_event_loop_until_quit();
     // Stop the update library before the window goes away, even when the
     // event loop failed.
@@ -276,6 +297,16 @@ impl App {
         m.on_pick_folder({
             let f = unit(App::pick_source);
             move || f(())
+        });
+        m.on_remove_source({
+            let f = with_app(app, |a, i: i32| {
+                a.flow
+                    .lock()
+                    .expect("flow lock")
+                    .remove_source(usize::try_from(i).unwrap_or(usize::MAX));
+                a.render();
+            });
+            move |i| f(i)
         });
         m.on_start({
             let f = unit(App::start);
@@ -561,6 +592,47 @@ impl App {
             .set_show_problems(self.settings.borrow().show_problems);
     }
 
+    /// The right-click menu entry is added or removed at once, like the
+    /// source-drive copy; it lives in the system, not in Luna's settings.
+    fn set_shell_menu(&self, on: bool) {
+        let done = if on {
+            luna_shell::install()
+        } else {
+            luna_shell::remove()
+        };
+        let s = self.settings_state();
+        match done {
+            Ok(()) => s.set_shell_menu_error(SharedString::new()),
+            Err(e) => {
+                tracing::error!("Couldn't change the right-click menu: {e}");
+                let what = if on { "add" } else { "remove" };
+                s.set_shell_menu_error(
+                    format!("Couldn't {what} the right-click menu entry: {e}").into(),
+                );
+            }
+        }
+        s.set_shell_menu(luna_shell::installed());
+    }
+
+    /// Folders sent from the right-click menu, on the UI thread.
+    fn receive(&self, folders: Vec<PathBuf>) {
+        tracing::info!(
+            "right-click menu: {}",
+            folders
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        let offered = folders.iter().map(|p| validate_source(p)).collect();
+        self.flow.lock().expect("flow lock").receive(offered);
+        self.render();
+        self.main.window().with_winit_window(|w| {
+            w.set_minimized(false);
+            w.focus_window();
+        });
+    }
+
     fn window_event(&self, event: &WindowEvent) {
         let accepts = self.flow.lock().expect("flow lock").accepts_source();
         match event {
@@ -572,7 +644,7 @@ impl App {
                     self.flow
                         .lock()
                         .expect("flow lock")
-                        .pick_source(validate_source(path));
+                        .add_sources(vec![validate_source(path)]);
                     self.render();
                 }
             }
@@ -591,14 +663,14 @@ impl App {
     }
 
     fn start(self: &Rc<Self>) {
-        let Some((run, source)) = self.flow.lock().expect("flow lock").start() else {
+        let Some((run, sources)) = self.flow.lock().expect("flow lock").start() else {
             return;
         };
         let rerun = self
             .preset
             .borrow()
             .as_ref()
-            .and_then(|p| p.request(&source, &self.settings.borrow()));
+            .and_then(|p| p.request(&sources, &self.settings.borrow()));
         let request = match rerun {
             Some(Ok(request)) => request,
             Some(Err(error)) => {
@@ -609,16 +681,14 @@ impl App {
                 self.render();
                 return;
             }
-            None => RunRequest::folder(source, self.settings.borrow().clone()),
+            None => RunRequest::folders(sources, self.settings.borrow().clone()),
         };
         self.launch(run, request);
     }
 
     fn start_preset(self: &Rc<Self>, launch: LaunchRun) {
-        let Some(source) = launch.source().map(Path::to_path_buf) else {
-            return;
-        };
-        let request = match launch.request(&source, &self.settings.borrow()) {
+        let sources = launch.sources().to_vec();
+        let request = match launch.request(&sources, &self.settings.borrow()) {
             Some(Ok(request)) => request,
             Some(Err(error)) => {
                 self.flow.lock().expect("flow lock").pick_source(Err(error));
@@ -627,7 +697,7 @@ impl App {
             }
             None => return,
         };
-        let Some(run) = self.flow.lock().expect("flow lock").start_preset(source) else {
+        let Some(run) = self.flow.lock().expect("flow lock").start_preset(sources) else {
             return;
         };
         *self.preset.borrow_mut() = Some(launch);
@@ -838,6 +908,10 @@ impl App {
             let f = with_app(self, |app, on: bool| app.set_copy_to_source(on));
             move |on| f(on)
         });
+        s.on_set_shell_menu({
+            let f = with_app(self, |app, on: bool| app.set_shell_menu(on));
+            move |on| f(on)
+        });
         s.on_set_show_problems({
             let f = with_app(self, |app, on: bool| app.set_show_problems(on));
             move |on| f(on)
@@ -936,6 +1010,10 @@ impl App {
         s.set_report_dark(self.settings.borrow().report_theme == ReportTheme::Dark);
         s.set_copy_to_source(self.settings.borrow().copy_to_source);
         s.set_show_problems(self.settings.borrow().show_problems);
+        // Read from the system each time: the installer may have added it.
+        s.set_can_shell_menu(cfg!(any(windows, target_os = "macos")));
+        s.set_shell_menu(luna_shell::installed());
+        s.set_shell_menu_error(SharedString::new());
         s.set_lut_error(SharedString::new());
         self.fill_colour();
         self.fill_logo();
@@ -1161,6 +1239,15 @@ fn apply_view(main: &MainWindow, v: &MainView) {
     main.set_source(v.source.as_str().into());
     main.set_source_name(v.source_name.as_str().into());
     main.set_source_error(v.source_error.as_str().into());
+    let rows: Vec<SourceRow> = v
+        .sources
+        .iter()
+        .map(|r| SourceRow {
+            name: r.name.as_str().into(),
+            path: r.path.as_str().into(),
+        })
+        .collect();
+    main.set_sources(ModelRc::new(VecModel::from(rows)));
     main.set_files_found(v.files_found.as_str().into());
     main.set_clips_done(v.clips_done.as_str().into());
     main.set_clips_total(v.clips_total.as_str().into());

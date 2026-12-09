@@ -29,6 +29,13 @@ fn main() -> ExitCode {
         std::env::consts::ARCH
     );
 
+    // The installer adds and removes the right-click menu entry through these.
+    match std::env::args().nth(1).as_deref() {
+        Some("--install-menu") => return menu_change(luna_shell::install()),
+        Some("--remove-menu") => return menu_change(luna_shell::remove()),
+        _ => {}
+    }
+
     // `LUNA_FAKE_BACKEND=1` simulates runs (UI work); otherwise the real pipeline.
     let fake = std::env::var_os("LUNA_FAKE_BACKEND").is_some();
     let backend: Arc<dyn RunBackend> = if fake {
@@ -48,11 +55,22 @@ fn main() -> ExitCode {
     };
 
     let preset = preset();
-    // Only the real app updates itself; a simulated run (UI work) doesn't.
-    match luna_app::ui::run(backend, store, !fake, preset) {
+    // Only the real app updates itself and takes right-click menu folders; a
+    // simulated run (UI work) doesn't.
+    match luna_app::ui::run(backend, store, !fake, !fake, preset) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             tracing::error!("Luna couldn't open its window: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn menu_change(done: std::io::Result<()>) -> ExitCode {
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            tracing::error!("Couldn't change the right-click menu: {e}");
             ExitCode::FAILURE
         }
     }

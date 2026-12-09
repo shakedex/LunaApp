@@ -34,6 +34,10 @@ export global SettingsState {
     in property <bool> report-dark;
     in property <bool> copy-to-source;
     in property <bool> show-problems;
+    // "Create Luna report" in the system's right-click menu (Windows, macOS).
+    in property <bool> can-shell-menu;
+    in property <bool> shell-menu;
+    in property <string> shell-menu-error;
     // 0 Rec.709, 1 None, 2 LUT.
     in property <int> colour;
     in property <string> lut-name;
@@ -66,6 +70,7 @@ export global SettingsState {
     callback set-report-dark(bool);
     callback set-copy-to-source(bool);
     callback set-show-problems(bool);
+    callback set-shell-menu(bool);
     callback set-colour(int);
     callback pick-lut();
     callback pick-recent-lut(int);
@@ -487,6 +492,24 @@ export component SettingsView inherits Rectangle {
                             toggled(on) => {
                                 SettingsState.set-show-problems(on);
                             }
+                        }
+                    }
+
+                    if SettingsState.can-shell-menu: HorizontalLayout {
+                        padding-left: 90px;
+                        Checkbox {
+                            text: "Right-click menu";
+                            checked: SettingsState.shell-menu;
+                            toggled(on) => {
+                                SettingsState.set-shell-menu(on);
+                            }
+                        }
+                    }
+
+                    if SettingsState.shell-menu-error != "": HorizontalLayout {
+                        padding-left: 90px;
+                        ErrorLine {
+                            text: SettingsState.shell-menu-error;
                         }
                     }
                 }

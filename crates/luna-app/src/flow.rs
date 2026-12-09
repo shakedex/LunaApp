@@ -24,11 +24,14 @@ pub enum FlowState {
     Idle {
         error: Option<String>,
     },
+    /// One or more folders, in the order they were added, for one report.
+    /// `error` says why a folder offered since couldn't be added.
     SourcePicked {
-        source: PathBuf,
+        sources: Vec<PathBuf>,
+        error: Option<String>,
     },
     Running {
-        source: PathBuf,
+        sources: Vec<PathBuf>,
         run: u64,
         progress: Progress,
     },
@@ -37,11 +40,11 @@ pub enum FlowState {
         progress: Progress,
     },
     Failed {
-        source: PathBuf,
+        sources: Vec<PathBuf>,
         message: String,
     },
     Cancelled {
-        source: PathBuf,
+        sources: Vec<PathBuf>,
     },
 }
 
@@ -50,6 +53,9 @@ pub struct Flow {
     state: FlowState,
     /// Id of the most recent run; events from older runs are ignored.
     last_run: u64,
+    /// Folders sent from the right-click menu during a run, picked once the
+    /// run's result is left (New report or Back).
+    waiting: Vec<PathBuf>,
 }
 
 impl Default for Flow {
@@ -63,11 +69,17 @@ impl Flow {
         Self {
             state: FlowState::Idle { error: None },
             last_run: 0,
+            waiting: Vec::new(),
         }
     }
 
     pub fn state(&self) -> &FlowState {
         &self.state
+    }
+
+    /// Folders waiting for the current run to be left.
+    pub fn waiting(&self) -> &[PathBuf] {
+        &self.waiting
     }
 
     /// Whether a new source may be picked (or dropped) right now.
@@ -78,41 +90,113 @@ impl Flow {
         )
     }
 
-    /// Applies the result of validating a picked or dropped folder.
+    /// Choose folder / Change folder: the picked folder replaces any others.
     pub fn pick_source(&mut self, picked: Result<PathBuf, String>) {
         if !self.accepts_source() {
             return;
         }
         self.state = match picked {
-            Ok(source) => FlowState::SourcePicked { source },
+            Ok(source) => FlowState::SourcePicked {
+                sources: vec![source],
+                error: None,
+            },
             Err(error) => FlowState::Idle { error: Some(error) },
         };
     }
 
-    /// Moves to Running. Returns the run id and source to hand to the backend,
-    /// or `None` when there is nothing to start.
-    pub fn start(&mut self) -> Option<(u64, PathBuf)> {
-        let FlowState::SourcePicked { source } = &self.state else {
+    /// Folders dropped on the window: added to those already picked.
+    pub fn add_sources(&mut self, offered: Vec<Result<PathBuf, String>>) {
+        if !self.accepts_source() {
+            return;
+        }
+        let mut sources = match &mut self.state {
+            FlowState::SourcePicked { sources, .. } => std::mem::take(sources),
+            _ => Vec::new(),
+        };
+        let mut error = None;
+        for o in offered {
+            match o {
+                Ok(p) if !sources.contains(&p) => sources.push(p),
+                Ok(_) => {}
+                Err(e) => error = Some(e),
+            }
+        }
+        self.state = if sources.is_empty() {
+            FlowState::Idle { error }
+        } else {
+            FlowState::SourcePicked { sources, error }
+        };
+    }
+
+    /// Folders sent from the right-click menu. Added to the pick; during a
+    /// run they wait until its result is left; on a result screen they start
+    /// a new pick.
+    pub fn receive(&mut self, offered: Vec<Result<PathBuf, String>>) {
+        match &self.state {
+            FlowState::Idle { .. } | FlowState::SourcePicked { .. } => self.add_sources(offered),
+            FlowState::Running { .. } => {
+                for p in offered.into_iter().flatten() {
+                    if !self.waiting.contains(&p) {
+                        self.waiting.push(p);
+                    }
+                }
+            }
+            FlowState::Done { .. } | FlowState::Failed { .. } | FlowState::Cancelled { .. } => {
+                self.state = FlowState::Idle { error: None };
+                self.take_waiting();
+                self.add_sources(offered);
+            }
+        }
+    }
+
+    /// Takes the right-click folders that waited for a run, into the pick.
+    fn take_waiting(&mut self) {
+        let waiting = std::mem::take(&mut self.waiting);
+        if !waiting.is_empty() {
+            self.add_sources(waiting.into_iter().map(Ok).collect());
+        }
+    }
+
+    /// The × on a picked folder. Removing the last one goes back to Idle.
+    pub fn remove_source(&mut self, index: usize) {
+        let FlowState::SourcePicked { sources, .. } = &mut self.state else {
+            return;
+        };
+        if index < sources.len() {
+            sources.remove(index);
+        }
+        if sources.is_empty() {
+            self.state = FlowState::Idle { error: None };
+        }
+    }
+
+    /// Moves to Running. Returns the run id and sources to hand to the
+    /// backend, or `None` when there is nothing to start.
+    pub fn start(&mut self) -> Option<(u64, Vec<PathBuf>)> {
+        let FlowState::SourcePicked { sources, .. } = &self.state else {
             return None;
         };
-        let source = source.clone();
+        let sources = sources.clone();
         self.last_run += 1;
         self.state = FlowState::Running {
-            source: source.clone(),
+            sources: sources.clone(),
             run: self.last_run,
             progress: Progress::default(),
         };
-        Some((self.last_run, source))
+        Some((self.last_run, sources))
     }
 
     /// A run handed over at launch (`Luna.exe report …`): straight from Idle
-    /// to Running, showing `source`. Returns the run id, or `None` when a run
+    /// to Running, showing `sources`. Returns the run id, or `None` when a run
     /// is already under way or finished.
-    pub fn start_preset(&mut self, source: PathBuf) -> Option<u64> {
-        if !self.accepts_source() {
+    pub fn start_preset(&mut self, sources: Vec<PathBuf>) -> Option<u64> {
+        if !self.accepts_source() || sources.is_empty() {
             return None;
         }
-        self.state = FlowState::SourcePicked { source };
+        self.state = FlowState::SourcePicked {
+            sources,
+            error: None,
+        };
         self.start().map(|(run, _)| run)
     }
 
@@ -130,7 +214,7 @@ impl Flow {
     /// Applies an event from run `run`. Events from any other run are ignored.
     pub fn apply(&mut self, run: u64, event: RunEvent) {
         let FlowState::Running {
-            source,
+            sources,
             run: current,
             progress,
         } = &mut self.state
@@ -157,32 +241,40 @@ impl Flow {
                 self.state = FlowState::Done { outcome, progress };
             }
             RunEvent::Failed(message) => {
-                let source = std::mem::take(source);
-                self.state = FlowState::Failed { source, message };
+                let sources = std::mem::take(sources);
+                self.state = FlowState::Failed { sources, message };
             }
             RunEvent::Cancelled => {
-                let source = std::mem::take(source);
-                self.state = FlowState::Cancelled { source };
+                let sources = std::mem::take(sources);
+                self.state = FlowState::Cancelled { sources };
             }
         }
     }
 
-    /// From Failed or Cancelled, back to the same source so it can be started again.
+    /// From Failed or Cancelled, back to the same sources so they can be
+    /// started again, with any right-click folders that waited.
     pub fn back(&mut self) {
-        if let FlowState::Failed { source, .. } | FlowState::Cancelled { source } = &mut self.state
+        if let FlowState::Failed { sources, .. } | FlowState::Cancelled { sources } =
+            &mut self.state
         {
-            let source = std::mem::take(source);
-            self.state = FlowState::SourcePicked { source };
+            let sources = std::mem::take(sources);
+            self.state = FlowState::SourcePicked {
+                sources,
+                error: None,
+            };
+            self.take_waiting();
         }
     }
 
-    /// From any finished state, back to an empty Idle.
+    /// From any finished state, back to Idle, or to the right-click folders
+    /// that waited for the run.
     pub fn new_report(&mut self) {
         if matches!(
             self.state,
             FlowState::Done { .. } | FlowState::Failed { .. } | FlowState::Cancelled { .. }
         ) {
             self.state = FlowState::Idle { error: None };
+            self.take_waiting();
         }
     }
 }
@@ -241,7 +333,8 @@ mod tests {
         assert_eq!(
             f.state(),
             &FlowState::SourcePicked {
-                source: "A001".into()
+                sources: vec!["A001".into()],
+                error: None
             }
         );
     }
@@ -269,9 +362,9 @@ mod tests {
         let (mut f, first) = running();
         f.apply(first, RunEvent::Cancelled);
         f.back();
-        let (second, source) = f.start().unwrap();
+        let (second, sources) = f.start().unwrap();
         assert_ne!(first, second);
-        assert_eq!(source, PathBuf::from("A001"));
+        assert_eq!(sources, [PathBuf::from("A001")]);
     }
 
     #[test]
@@ -279,7 +372,7 @@ mod tests {
         let (mut f, _) = running();
         f.pick_source(Ok("B002".into()));
         assert!(
-            matches!(f.state(), FlowState::Running { source, .. } if source == Path::new("A001"))
+            matches!(f.state(), FlowState::Running { sources, .. } if sources == &[PathBuf::from("A001")])
         );
         assert!(!f.accepts_source());
     }
@@ -354,7 +447,7 @@ mod tests {
         assert_eq!(
             f.state(),
             &FlowState::Cancelled {
-                source: "A001".into()
+                sources: vec!["A001".into()]
             }
         );
     }
@@ -372,7 +465,7 @@ mod tests {
         assert_eq!(
             f.state(),
             &FlowState::Failed {
-                source: "A001".into(),
+                sources: vec!["A001".into()],
                 message: "disk full".into()
             }
         );
@@ -380,7 +473,8 @@ mod tests {
         assert_eq!(
             f.state(),
             &FlowState::SourcePicked {
-                source: "A001".into()
+                sources: vec!["A001".into()],
+                error: None
             }
         );
     }
@@ -424,17 +518,138 @@ mod tests {
     #[test]
     fn start_preset_goes_straight_to_running() {
         let mut f = Flow::new();
-        assert_eq!(f.start_preset("E:/Footage".into()), Some(1));
+        assert_eq!(f.start_preset(vec!["E:/Footage".into()]), Some(1));
         assert!(matches!(
             f.state(),
-            FlowState::Running { source, run: 1, .. } if source == Path::new("E:/Footage")
+            FlowState::Running { sources, run: 1, .. } if sources == &[PathBuf::from("E:/Footage")]
         ));
     }
 
     #[test]
     fn start_preset_ignored_while_running() {
         let mut f = Flow::new();
-        f.start_preset("E:/Footage".into());
-        assert_eq!(f.start_preset("F:/Other".into()), None);
+        f.start_preset(vec!["E:/Footage".into()]);
+        assert_eq!(f.start_preset(vec!["F:/Other".into()]), None);
+    }
+
+    fn picked(f: &Flow) -> Vec<PathBuf> {
+        match f.state() {
+            FlowState::SourcePicked { sources, .. } => sources.clone(),
+            other => panic!("not picked: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn drops_add_to_the_pick_without_repeats() {
+        let mut f = Flow::new();
+        f.pick_source(Ok("A001".into()));
+        f.add_sources(vec![Ok("B001".into()), Ok("A001".into())]);
+        assert_eq!(picked(&f), [PathBuf::from("A001"), PathBuf::from("B001")]);
+    }
+
+    #[test]
+    fn change_folder_replaces_the_whole_pick() {
+        let mut f = Flow::new();
+        f.add_sources(vec![Ok("A001".into()), Ok("B001".into())]);
+        f.pick_source(Ok("C001".into()));
+        assert_eq!(picked(&f), [PathBuf::from("C001")]);
+    }
+
+    #[test]
+    fn a_rejected_folder_keeps_the_others_and_says_why() {
+        let mut f = Flow::new();
+        f.add_sources(vec![Ok("A001".into()), Err("clip.mov is a file".into())]);
+        assert_eq!(
+            f.state(),
+            &FlowState::SourcePicked {
+                sources: vec!["A001".into()],
+                error: Some("clip.mov is a file".into())
+            }
+        );
+    }
+
+    #[test]
+    fn only_rejected_folders_stay_idle_with_the_reason() {
+        let mut f = Flow::new();
+        f.add_sources(vec![Err("nope".into())]);
+        assert_eq!(
+            f.state(),
+            &FlowState::Idle {
+                error: Some("nope".into())
+            }
+        );
+    }
+
+    #[test]
+    fn removing_a_folder_and_then_the_last() {
+        let mut f = Flow::new();
+        f.add_sources(vec![Ok("A001".into()), Ok("B001".into())]);
+        f.remove_source(0);
+        assert_eq!(picked(&f), [PathBuf::from("B001")]);
+        f.remove_source(5);
+        assert_eq!(picked(&f), [PathBuf::from("B001")]);
+        f.remove_source(0);
+        assert_eq!(f.state(), &FlowState::Idle { error: None });
+    }
+
+    #[test]
+    fn several_folders_start_one_run() {
+        let mut f = Flow::new();
+        f.add_sources(vec![Ok("A001".into()), Ok("B001".into())]);
+        let (_, sources) = f.start().unwrap();
+        assert_eq!(sources, [PathBuf::from("A001"), PathBuf::from("B001")]);
+    }
+
+    #[test]
+    fn menu_folders_join_the_pick() {
+        let mut f = Flow::new();
+        f.receive(vec![Ok("A001".into())]);
+        f.receive(vec![Ok("B001".into()), Ok("C001".into())]);
+        assert_eq!(
+            picked(&f),
+            [
+                PathBuf::from("A001"),
+                PathBuf::from("B001"),
+                PathBuf::from("C001")
+            ]
+        );
+    }
+
+    #[test]
+    fn menu_folders_wait_for_a_run_and_its_result() {
+        let (mut f, run) = running();
+        f.receive(vec![Ok("B001".into())]);
+        assert!(matches!(f.state(), FlowState::Running { .. }));
+        assert_eq!(f.waiting(), [PathBuf::from("B001")]);
+        f.apply(run, RunEvent::Finished(outcome()));
+        assert!(matches!(f.state(), FlowState::Done { .. }));
+        f.new_report();
+        assert_eq!(picked(&f), [PathBuf::from("B001")]);
+        assert!(f.waiting().is_empty());
+    }
+
+    #[test]
+    fn back_after_a_cancel_adds_the_waiting_folders() {
+        let (mut f, run) = running();
+        f.receive(vec![Ok("B001".into())]);
+        f.apply(run, RunEvent::Cancelled);
+        f.back();
+        assert_eq!(picked(&f), [PathBuf::from("A001"), PathBuf::from("B001")]);
+    }
+
+    #[test]
+    fn menu_folders_on_a_result_screen_start_a_new_pick() {
+        let (mut f, run) = running();
+        f.apply(run, RunEvent::Finished(outcome()));
+        f.receive(vec![Ok("B001".into())]);
+        assert_eq!(picked(&f), [PathBuf::from("B001")]);
+    }
+
+    #[test]
+    fn drops_are_ignored_outside_a_pick() {
+        let (mut f, _) = running();
+        f.add_sources(vec![Ok("B001".into())]);
+        assert!(matches!(f.state(), FlowState::Running { .. }));
+        assert!(f.waiting().is_empty());
     }
 }

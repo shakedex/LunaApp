@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use luna_app::backdrop::{BackdropRenderer, Sky, place_moon};
 use luna_app::moon::{MoonFrame, MoonRenderer};
-use luna_app::ui::{Component, CustomField, MainWindow, Phase, SettingsState};
+use luna_app::ui::{Component, CustomField, MainWindow, Phase, SettingsState, SourceRow};
 use slint::platform::software_renderer::{
     MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType,
 };
@@ -33,6 +33,17 @@ impl Headless {
     fn last_window(&self) -> Rc<MinimalSoftwareWindow> {
         self.last.borrow().clone().expect("a component was shown")
     }
+}
+
+fn rows(r: &[(&str, &str)]) -> ModelRc<SourceRow> {
+    ModelRc::new(VecModel::from(
+        r.iter()
+            .map(|(n, p)| SourceRow {
+                name: (*n).into(),
+                path: (*p).into(),
+            })
+            .collect::<Vec<_>>(),
+    ))
 }
 
 /// Sets up one screen of the main window.
@@ -66,7 +77,7 @@ fn main() {
     let size = (880, 640);
     let mut moon = MoonRenderer::new();
     let mut sky = BackdropRenderer::new();
-    let screens: [(&str, Screen); 8] = [
+    let screens: [(&str, Screen); 10] = [
         ("1-idle", |_| {}),
         ("1d-update-pending", |m| m.set_update_pending(true)),
         ("1b-drop-hover", |m| {
@@ -74,6 +85,32 @@ fn main() {
         }),
         ("2-picked", |m| {
             m.set_phase(Phase::Picked);
+        }),
+        ("2b-picked-several", |m| {
+            m.set_phase(Phase::Picked);
+            m.set_sources(rows(&[
+                (r"A001_R2KL", r"D:\SHOOT_DAY_12\A001_R2KL"),
+                (r"B001_R3PQ", r"E:\SHOOT_DAY_12\B001_R3PQ"),
+                (r"C001_X9TT", r"F:\C001_X9TT"),
+            ]));
+        }),
+        ("2c-picked-several-error", |m| {
+            m.set_phase(Phase::Picked);
+            m.set_sources(rows(&[
+                (r"A001_R2KL", r"D:\SHOOT_DAY_12\A001_R2KL"),
+                (
+                    r"B001_R3PQ",
+                    r"E:\Volumes\Shoot day 12 second unit backup\CAMERA_B\B001_R3PQ",
+                ),
+                (r"C001_X9TT", r"F:\C001_X9TT"),
+                (r"D001_A7HH", r"G:\D001_A7HH"),
+                (r"E001_K2MN", r"H:\E001_K2MN"),
+                (r"F001_P0QR", r"I:\F001_P0QR"),
+            ]));
+            m.set_source_error(
+                "A001C003_250612.mov is a file. Pick the folder that holds the camera originals."
+                    .into(),
+            );
         }),
         ("3-running", |m| {
             m.set_phase(Phase::Running);
