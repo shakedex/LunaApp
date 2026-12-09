@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-Decoders: luna-decoders `4095c4b`.
+Decoders: luna-decoders `ee114b6`.
 
+- **Fixed:** Screen readers read a text field's contents once, not twice.
 - **Changed:** MXF clips that are clip-wrapped or have an unusable index no longer need
   attention; the run log still notes it.
 - **Changed:** "Camera named from the folder name" and the like print in the report only
