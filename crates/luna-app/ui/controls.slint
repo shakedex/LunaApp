@@ -185,6 +185,10 @@ export component TextField {
     accessible-role: text-input;
     accessible-label: root.label;
     accessible-value: root.text;
+    accessible-action-set-value(value) => {
+        root.text = value;
+        root.edited(value);
+    }
     forward-focus: input;
     min-height: 38px;
     min-width: 120px;
@@ -218,6 +222,7 @@ export component TextField {
     }
 
     input := TextInput {
+        accessible-role: none;
         x: 12px;
         width: parent.width - 24px;
         height: parent.height;

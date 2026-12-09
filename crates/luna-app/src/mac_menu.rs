@@ -4,6 +4,7 @@
 //! (`ui::select_backend`): it has no place for Settings.
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use muda::accelerator::{Accelerator, Code, Modifiers};
 use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
@@ -20,7 +21,7 @@ pub fn install(on_settings: impl Fn() + 'static) -> Menu {
     ON_SETTINGS.with(|f| *f.borrow_mut() = Some(Box::new(on_settings)));
     // muda calls back on the main thread, from AppKit; the handler must be
     // `Send`, so it goes through Slint's event loop to reach the window.
-    MenuEvent::set_event_handler(Some(|event: MenuEvent| {
+    MenuEvent::set_event_handler(Some(Arc::new(|event: MenuEvent| {
         if event.id().0 == SETTINGS {
             let _ = slint::invoke_from_event_loop(|| {
                 ON_SETTINGS.with(|f| {
@@ -30,13 +31,13 @@ pub fn install(on_settings: impl Fn() + 'static) -> Menu {
                 });
             });
         }
-    }));
+    })));
 
     let settings = MenuItem::with_id(
         SETTINGS,
         "Settings…",
         true,
-        Some(Accelerator::new(Some(Modifiers::SUPER), Code::Comma)),
+        Some(Accelerator::new(Modifiers::META, Code::Comma)),
     );
     let app = Submenu::with_items(
         "Luna",
