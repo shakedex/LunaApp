@@ -4,6 +4,10 @@
 
 Decoders: luna-decoders `ee114b6`.
 
+## 2026.12.0 — 2026-12-10
+
+Tag `v2026.12.0`. Decoders: luna-decoders `ee114b6`.
+
 - **New:** "Create Luna report" in the right-click menu on folders and drives: Explorer
   (on Windows 11 under Show more options) and Finder (Quick Actions). Several selected
   folders open as one report, in the Luna that's already open. The Windows installer
@@ -17,6 +21,8 @@ Decoders: luna-decoders `ee114b6`.
   Cancel. Back, Esc, closing the window and Quit all ask.
 - **New:** Esc leaves Settings and Credits. Enter creates the report once a folder is
   picked.
+- **New:** A "Choose folder" button on the first screen. Dropping a folder and clicking
+  anywhere still work.
 - **Changed:** The update window lists what's new, fixed and changed. It showed the
   GitHub release page.
 - **Changed:** Settings is arranged by what each setting is for: Header (production,
@@ -29,12 +35,12 @@ Decoders: luna-decoders `ee114b6`.
   with no look of their own.
 - **Changed:** Settings: empty text fields are empty; the sample text ("The Long
   Night", "Shoot day", "12") is gone. With no LUT chosen the LUT row says "No LUT chosen".
-- **Changed:** The window is at least 800 wide (was 720).
-- **New:** A "Choose folder" button on the first screen. Dropping a folder and clicking
-  anywhere still work.
-- **Changed:** The window can be as short as 560 (was 700), so it fits a laptop screen
-  at 150% scaling. In a short window Settings has less space between its rows and the
-  Moon is smaller.
+- **Changed:** The window opens 720 high (was 640) and is at least 800 wide (was 720).
+- **Changed:** MXF clips that are clip-wrapped or have an unusable index no longer need
+  attention; the run log still notes it.
+- **Changed:** "Camera named from the folder name" and the like print in the report only
+  with Show problems in reports on.
+- **Changed:** Credits list each component's name and licence.
 - **Fixed:** On the folder screen, Production and the custom fields wrap onto more rows.
   From five custom fields up, the ends of the row were cut off.
 - **Fixed:** The line under "Report ready" groups thousands, like the count during the
@@ -42,18 +48,13 @@ Decoders: luna-decoders `ee114b6`.
 - **Fixed:** Selected text in a field is blue, like the rest of the window. It was amber.
 - **Fixed:** Credits lists everything the installers contain: it lacked the Blackmagic
   RAW and RED R3D SDKs, FFmpeg, WinSparkle, Sparkle and oxideav-jpegxs.
-- **Changed:** The window opens 720 high (was 640) and is at least 708 high (was 560).
-- **Fixed:** Settings' bottom row (Credits, Check for updates, Discard, Save) was cut
-  off at the window's opening size when the LUT row and Right-click menu were showing.
+- **Fixed:** Settings fits a short window: below 684 high it has less space between
+  its rows, and the Moon is smaller on the other screens. The bottom row (Credits,
+  Check for updates, Discard, Save) was cut off.
 - **Fixed:** A Settings switch that can't be saved says why under the page. It went
   back to its old position with no message.
 - **Fixed:** macOS: a strip of the star chart showed between the title bar and Settings.
 - **Fixed:** Screen readers read a text field's contents once, not twice.
-- **Changed:** MXF clips that are clip-wrapped or have an unusable index no longer need
-  attention; the run log still notes it.
-- **Changed:** "Camera named from the folder name" and the like print in the report only
-  with Show problems in reports on.
-- **Changed:** Credits list each component's name and licence.
 
 ## 2026.11.0 — 2026-11-06
 
