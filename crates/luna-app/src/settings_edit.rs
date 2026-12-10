@@ -3,6 +3,22 @@
 
 use luna_core::settings::Settings;
 
+/// `rest`, with the settings that save the moment they're switched (theme,
+/// source-drive copy, problems, colour) taken from `current`. Settings shows
+/// these from what is stored, never from the draft.
+pub fn saved_at_once(current: &Settings, rest: Settings) -> Settings {
+    Settings {
+        report_theme: current.report_theme,
+        copy_to_source: current.copy_to_source,
+        show_problems: current.show_problems,
+        colour: current.colour,
+        lut: current.lut.clone(),
+        camera_look: current.camera_look,
+        recent_luts: current.recent_luts.clone(),
+        ..rest
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingsEditor {
     saved: Settings,
@@ -88,19 +104,9 @@ impl SettingsEditor {
     }
 
     /// [`Self::validated`], with the settings that save the moment they're
-    /// switched (theme, source-drive copy, problems, colour) taken from
-    /// `current`, so saving the draft never undoes them.
+    /// switched taken from `current`, so saving the draft never undoes them.
     pub fn validated_over(&self, current: &Settings) -> Result<Settings, String> {
-        self.validated().map(|s| Settings {
-            report_theme: current.report_theme,
-            copy_to_source: current.copy_to_source,
-            show_problems: current.show_problems,
-            colour: current.colour,
-            lut: current.lut.clone(),
-            camera_look: current.camera_look,
-            recent_luts: current.recent_luts.clone(),
-            ..s
-        })
+        self.validated().map(|s| saved_at_once(current, s))
     }
 
     /// Records `saved` (what the store accepted) as the new baseline.

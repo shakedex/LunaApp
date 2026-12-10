@@ -192,10 +192,7 @@ fn run_name(sources: &[PathBuf]) -> String {
     let Some(first) = sources.first() else {
         return String::new();
     };
-    let name = first.file_name().map_or_else(
-        || first.display().to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    );
+    let name = crate::file_name(first);
     match sources.len() {
         1 => name,
         n => format!("{name} +{}", n - 1),
@@ -712,10 +709,7 @@ fn colour_field(settings: &Settings) -> Option<CustomField> {
     let base = match (settings.colour, &settings.lut) {
         (ThumbnailColour::Rec709, _) => "Rec.709".to_owned(),
         (ThumbnailColour::AsRecorded, _) => "None".to_owned(),
-        (ThumbnailColour::Lut, Some(p)) => p.file_name().map_or_else(
-            || p.display().to_string(),
-            |n| n.to_string_lossy().into_owned(),
-        ),
+        (ThumbnailColour::Lut, Some(p)) => crate::file_name(p),
         (ThumbnailColour::Lut, None) => "LUT".to_owned(),
     };
     let value = if settings.camera_look {

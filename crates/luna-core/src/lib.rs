@@ -10,5 +10,7 @@ pub mod scan;
 pub mod select;
 pub mod settings;
 
+pub use luna_worker::file_name;
+
 #[cfg(test)]
 mod test_support;

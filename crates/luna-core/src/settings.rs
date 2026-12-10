@@ -11,7 +11,10 @@ use serde::{Deserialize, Serialize};
 
 const FILE: &str = "settings.toml";
 const LOGO_STEM: &str = "logo";
+/// What a stored logo is named by.
 const LOGO_EXTENSIONS: [&str; 3] = ["png", "jpg", "svg"];
+/// What a logo's file may be named by when it is picked.
+pub const LOGO_FILE_EXTENSIONS: [&str; 4] = ["png", "jpg", "jpeg", "svg"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
@@ -94,10 +97,7 @@ impl Settings {
     /// Checks that `path` is a usable `.cube` LUT and keeps a reference to it
     /// where it is. The error is a sentence for the UI.
     pub fn set_lut(&mut self, path: &Path) -> Result<(), String> {
-        let name = path.file_name().map_or_else(
-            || path.display().to_string(),
-            |n| n.to_string_lossy().into_owned(),
-        );
+        let name = crate::file_name(path);
         let text = std::fs::read_to_string(path)
             .map_err(|e| format!("The LUT {name} can't be read: {e}"))?;
         luna_color::Lut::parse_cube(&text)

@@ -284,16 +284,10 @@ impl Flow {
 pub fn validate_source(path: &Path) -> Result<PathBuf, String> {
     let meta = std::fs::metadata(path).map_err(|_| strings::source_missing(path))?;
     if !meta.is_dir() {
-        return Err(strings::source_is_file(&name_of(path)));
+        return Err(strings::source_is_file(&luna_core::file_name(path)));
     }
     std::fs::read_dir(path).map_err(|e| strings::source_unreadable(path, e))?;
     Ok(path.to_path_buf())
-}
-
-fn name_of(path: &Path) -> String {
-    path.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| path.display().to_string())
 }
 
 #[cfg(test)]

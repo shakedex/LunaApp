@@ -5,13 +5,14 @@
 //! into window properties.
 
 use std::cell::{Cell, RefCell};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 
+use luna_core::file_name;
 use luna_core::run::RunRequest;
 use luna_core::settings::Settings;
-use luna_core::settings::{ReportTheme, ThumbnailColour};
+use luna_core::settings::{LOGO_FILE_EXTENSIONS, ReportTheme, ThumbnailColour};
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -507,24 +508,17 @@ impl App {
 
     /// The report theme switch saves at once; it has no draft to discard.
     fn set_report_dark(&self, dark: bool) {
-        let mut settings = self.settings.borrow().clone();
-        settings.report_theme = if dark {
+        let theme = if dark {
             ReportTheme::Dark
         } else {
             ReportTheme::Light
         };
-        self.store_now(strings::REPORT_THEME, settings);
-        self.settings_state()
-            .set_report_dark(self.settings.borrow().report_theme == ReportTheme::Dark);
+        self.save_now(strings::REPORT_THEME, |s| s.report_theme = theme);
     }
 
     /// The source-drive copy saves at once, like the report theme.
     fn set_copy_to_source(&self, on: bool) {
-        let mut settings = self.settings.borrow().clone();
-        settings.copy_to_source = on;
-        self.store_now(strings::SOURCE_DRIVE_COPY, settings);
-        self.settings_state()
-            .set_copy_to_source(self.settings.borrow().copy_to_source);
+        self.save_now(strings::SOURCE_DRIVE_COPY, |s| s.copy_to_source = on);
     }
 
     /// The thumbnail colour saves at once, like the report theme.
@@ -558,17 +552,11 @@ impl App {
         });
     }
 
-    /// Saves one setting at once and shows what was stored.
+    /// Saves one setting at once and shows what was stored. A failure is
+    /// shown in Settings, and the switch goes back to what is stored.
     fn save_now(&self, what: &str, change: impl FnOnce(&mut Settings)) {
         let mut settings = self.settings.borrow().clone();
         change(&mut settings);
-        self.store_now(what, settings);
-        self.fill_colour();
-    }
-
-    /// Stores `settings` at once. A failure is shown in Settings, and the
-    /// switch goes back to what is stored.
-    fn store_now(&self, what: &str, settings: Settings) {
         let error = match self.store.save(&settings) {
             Ok(()) => {
                 *self.settings.borrow_mut() = settings;
@@ -580,11 +568,17 @@ impl App {
             }
         };
         self.settings_state().set_save_error(error);
+        self.fill_saved_at_once();
     }
 
-    fn fill_colour(&self) {
+    /// Shows the settings that save the moment they're switched, as stored
+    /// (the list is `settings_edit::saved_at_once`).
+    fn fill_saved_at_once(&self) {
         let s = self.settings_state();
         let settings = self.settings.borrow();
+        s.set_report_dark(settings.report_theme == ReportTheme::Dark);
+        s.set_copy_to_source(settings.copy_to_source);
+        s.set_show_problems(settings.show_problems);
         s.set_colour(match settings.colour {
             ThumbnailColour::Rec709 => ColourChoice::Rec709,
             ThumbnailColour::AsRecorded => ColourChoice::AsRecorded,
@@ -634,11 +628,7 @@ impl App {
 
     /// Problems in reports save at once, like the source-drive copy.
     fn set_show_problems(&self, on: bool) {
-        let mut settings = self.settings.borrow().clone();
-        settings.show_problems = on;
-        self.store_now(strings::PROBLEMS_SETTING, settings);
-        self.settings_state()
-            .set_show_problems(self.settings.borrow().show_problems);
+        self.save_now(strings::PROBLEMS_SETTING, |s| s.show_problems = on);
     }
 
     /// The right-click menu entry is added or removed at once, like the
@@ -1100,15 +1090,12 @@ impl App {
             s.set_author(d.author.clone().into());
             s.set_output_dir(output_text(d).into());
         }
-        s.set_report_dark(self.settings.borrow().report_theme == ReportTheme::Dark);
-        s.set_copy_to_source(self.settings.borrow().copy_to_source);
-        s.set_show_problems(self.settings.borrow().show_problems);
         // Read from the system each time: the installer may have added it.
         s.set_can_shell_menu(cfg!(any(windows, target_os = "macos")));
         s.set_shell_menu(luna_shell::installed());
         s.set_shell_menu_error(SharedString::new());
         s.set_lut_error(SharedString::new());
-        self.fill_colour();
+        self.fill_saved_at_once();
         self.fill_logo();
         self.fill_fields();
         self.refresh_dirty();
@@ -1160,8 +1147,8 @@ impl App {
     }
 
     fn pick_logo(self: &Rc<Self>) {
-        let dialog = rfd::AsyncFileDialog::new()
-            .add_filter(strings::LOGO_FILES, &["png", "jpg", "jpeg", "svg"]);
+        let dialog =
+            rfd::AsyncFileDialog::new().add_filter(strings::LOGO_FILES, &LOGO_FILE_EXTENSIONS);
         self.run_dialog(self.main.window(), dialog, true, |app, path| {
             let mut candidate = app.editor.borrow().draft().clone();
             let result = app.store.set_logo(&mut candidate, &path).and_then(|()| {
@@ -1399,12 +1386,6 @@ fn ensure_dir(dir: Option<PathBuf>) -> Result<PathBuf, String> {
     let dir = dir.ok_or(strings::NO_DATA_FOLDER)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
-}
-
-fn file_name(p: &Path) -> String {
-    p.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| p.display().to_string())
 }
 
 #[cfg(test)]
