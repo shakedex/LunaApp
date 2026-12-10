@@ -3719,7 +3719,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "luna-app"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "clap",
  "i-slint-backend-winit",
@@ -3740,7 +3740,7 @@ dependencies = [
 
 [[package]]
 name = "luna-cli"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "clap",
  "ctrlc",
@@ -3758,7 +3758,7 @@ dependencies = [
 
 [[package]]
 name = "luna-color"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "jpeg-encoder",
  "luna-decode",
@@ -3768,7 +3768,7 @@ dependencies = [
 
 [[package]]
 name = "luna-core"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "clap",
  "dirs",
@@ -3787,7 +3787,7 @@ dependencies = [
 
 [[package]]
 name = "luna-decode"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "arri",
  "arri-look",
@@ -3807,7 +3807,7 @@ dependencies = [
 
 [[package]]
 name = "luna-formats"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "roxmltree",
  "serde",
@@ -3817,14 +3817,14 @@ dependencies = [
 
 [[package]]
 name = "luna-h264"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "luna-formats",
 ]
 
 [[package]]
 name = "luna-log"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "dirs",
  "jiff 0.2.46",
@@ -3835,11 +3835,11 @@ dependencies = [
 
 [[package]]
 name = "luna-prores"
-version = "2026.11.0"
+version = "2026.12.0"
 
 [[package]]
 name = "luna-report"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "askama",
  "base64 0.23.1",
@@ -3853,7 +3853,7 @@ dependencies = [
 
 [[package]]
 name = "luna-shell"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "cc",
  "tracing",
@@ -3863,7 +3863,7 @@ dependencies = [
 
 [[package]]
 name = "luna-update"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.23.1",
  "cc",
@@ -3872,7 +3872,7 @@ dependencies = [
 
 [[package]]
 name = "luna-worker"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "luna-color",
  "luna-decode",
@@ -8583,7 +8583,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
