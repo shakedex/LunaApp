@@ -1,17 +1,28 @@
 ; Luna's Windows installer. Built by `cargo xtask installer`, which passes:
 ;   AppVersion  workspace version     SourceDir  the packaged dist\Luna folder
 ;   OutputDir   where the setup goes  RepoDir    the repository root
+;   Publisher   luna_update::PUBLISHER  MenuLabel  luna_shell::LABEL
 
 #ifndef AppVersion
   #error Build with `cargo xtask installer`
 #endif
+#ifndef Publisher
+  #error Build with `cargo xtask installer`
+#endif
+#ifndef MenuLabel
+  #error Build with `cargo xtask installer`
+#endif
+
+; Luna's identity to Windows: never change it, or an update installs beside
+; the old version instead of over it.
+#define AppGuid "1CD08BD5-ECEF-41A7-94A3-7267F9CB698D"
 
 [Setup]
-AppId={{1CD08BD5-ECEF-41A7-94A3-7267F9CB698D}
+AppId={{{#AppGuid}}
 AppName=Luna
 AppVersion={#AppVersion}
 AppVerName=Luna {#AppVersion}
-AppPublisher=Shaked Lipszyc
+AppPublisher={#Publisher}
 AppPublisherURL=https://shaked.co
 DefaultDirName={autopf}\Luna
 DisableProgramGroupPage=yes
@@ -40,7 +51,7 @@ CloseApplications=force
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 ; Asked on the first install only: an update never adds it back after it was
 ; turned off in Settings, and existing users turn it on there.
-Name: "rightclickmenu"; Description: "Add ""Create Luna report"" to the right-click menu"; Check: IsFirstInstall
+Name: "rightclickmenu"; Description: "Add ""{#MenuLabel}"" to the right-click menu"; Check: IsFirstInstall
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
@@ -67,7 +78,7 @@ function IsFirstInstall: Boolean;
 var
   Key: String;
 begin
-  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{1CD08BD5-ECEF-41A7-94A3-7267F9CB698D}_is1';
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppGuid}}_is1';
   Result := not (RegKeyExists(HKLM64, Key) or RegKeyExists(HKLM32, Key)
     or RegKeyExists(HKCU, Key));
 end;

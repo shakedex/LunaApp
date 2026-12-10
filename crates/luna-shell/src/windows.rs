@@ -27,7 +27,16 @@ use windows::core::{BOOL, GUID, IUnknown, Interface, PCWSTR, Ref, implement};
 
 /// Luna's COM class: what the verb's `DropTarget` names.
 const CLSID: GUID = GUID::from_u128(0x35C8668D_2409_48EC_91EB_ED3E1D798927);
-const CLSID_KEY: &str = r"Software\Classes\CLSID\{35C8668D-2409-48EC-91EB-ED3E1D798927}";
+
+/// The class as the registry writes it: `{35C8668D-…}`.
+fn clsid_text() -> String {
+    format!("{{{CLSID:?}}}")
+}
+
+/// Where the class is registered, for this user.
+fn clsid_key() -> String {
+    format!(r"Software\Classes\CLSID\{}", clsid_text())
+}
 /// The verb's key name, under each of `VERB_PARENTS`.
 const VERB: &str = "Luna.CreateReport";
 /// Folders, and drives (a mounted card is a drive).
@@ -46,9 +55,10 @@ pub(crate) fn installed() -> bool {
 pub(crate) fn install() -> io::Result<()> {
     let exe = std::env::current_exe()?;
     let exe = exe.to_string_lossy();
-    set(CLSID_KEY, "", "Luna")?;
+    let class = clsid_key();
+    set(&class, "", "Luna")?;
     set(
-        &format!(r"{CLSID_KEY}\LocalServer32"),
+        &format!(r"{class}\LocalServer32"),
         "",
         &format!("\"{exe}\""),
     )?;
@@ -58,11 +68,7 @@ pub(crate) fn install() -> io::Result<()> {
         set(&verb, "Icon", &format!("\"{exe}\",0"))?;
         // Any number of selected items, all in one invocation.
         set(&verb, "MultiSelectModel", "Player")?;
-        set(
-            &format!(r"{verb}\DropTarget"),
-            "CLSID",
-            "{35C8668D-2409-48EC-91EB-ED3E1D798927}",
-        )?;
+        set(&format!(r"{verb}\DropTarget"), "CLSID", &clsid_text())?;
     }
     Ok(())
 }
@@ -71,7 +77,7 @@ pub(crate) fn remove() -> io::Result<()> {
     for parent in VERB_PARENTS {
         delete_tree(&format!(r"{parent}\{VERB}"))?;
     }
-    delete_tree(CLSID_KEY)
+    delete_tree(&clsid_key())
 }
 
 /// Luna's class registration with COM, revoked on drop.
@@ -312,4 +318,18 @@ fn delete_tree(key: &str) -> io::Result<()> {
         return Ok(());
     }
     check(err)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_class_is_written_as_the_registry_expects() {
+        assert_eq!(clsid_text(), "{35C8668D-2409-48EC-91EB-ED3E1D798927}");
+        assert_eq!(
+            clsid_key(),
+            r"Software\Classes\CLSID\{35C8668D-2409-48EC-91EB-ED3E1D798927}"
+        );
+    }
 }

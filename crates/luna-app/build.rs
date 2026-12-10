@@ -13,7 +13,7 @@ fn main() {
         res.set_icon("../../Assets/luna-logo.ico")
             .set("ProductName", "Luna")
             .set("FileDescription", "Luna")
-            .set("CompanyName", "Shaked Lipszyc");
+            .set("CompanyName", luna_update::PUBLISHER);
         res.compile().expect("Windows resources should compile");
     }
 }

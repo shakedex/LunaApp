@@ -13,12 +13,29 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
-/// This platform's update feed, on the latest GitHub release.
+/// Luna's releases on GitHub, with `$tail` after them.
+macro_rules! releases {
+    ($tail:literal) => {
+        concat!("https://github.com/shakedex/LunaApp/releases", $tail)
+    };
+}
+
+/// Luna's releases on GitHub.
+pub const RELEASES_URL: &str = releases!("");
+/// The macOS update feed, on the latest GitHub release.
+pub const MACOS_FEED_URL: &str = releases!("/latest/download/appcast-macos.xml");
+/// The Windows update feed, on the latest GitHub release.
+pub const WINDOWS_FEED_URL: &str = releases!("/latest/download/appcast-windows.xml");
+/// This platform's update feed.
 pub const FEED_URL: &str = if cfg!(target_os = "macos") {
-    "https://github.com/shakedex/LunaApp/releases/latest/download/appcast-macos.xml"
+    MACOS_FEED_URL
 } else {
-    "https://github.com/shakedex/LunaApp/releases/latest/download/appcast-windows.xml"
+    WINDOWS_FEED_URL
 };
+
+/// Who publishes Luna: the installer's and the program's publisher, and
+/// where WinSparkle keeps its settings in the registry.
+pub const PUBLISHER: &str = "Shaked Lipszyc";
 
 /// Seconds between automatic checks while Luna stays open.
 pub const CHECK_INTERVAL: u32 = 86_400;
@@ -148,10 +165,13 @@ mod tests {
             feed_url_from(Some("http://127.0.0.1:8000/appcast-windows.xml".into())),
             "http://127.0.0.1:8000/appcast-windows.xml"
         );
-        assert!(
-            FEED_URL.starts_with(
-                "https://github.com/shakedex/LunaApp/releases/latest/download/appcast-"
-            )
+        assert_eq!(
+            MACOS_FEED_URL,
+            "https://github.com/shakedex/LunaApp/releases/latest/download/appcast-macos.xml"
+        );
+        assert_eq!(
+            WINDOWS_FEED_URL,
+            "https://github.com/shakedex/LunaApp/releases/latest/download/appcast-windows.xml"
         );
     }
 

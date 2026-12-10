@@ -1436,6 +1436,13 @@ mod tests {
         assert!(dir.is_dir());
     }
 
+    /// Settings names the right-click entry as the menu shows it.
+    #[test]
+    fn settings_quote_the_right_click_entry() {
+        let strings = include_str!("../ui/strings.slint");
+        assert!(strings.contains(&format!("\\\"{}\\\"", luna_shell::LABEL)));
+    }
+
     #[test]
     fn show_logs_without_a_data_folder_is_an_error() {
         assert_eq!(ensure_dir(None).unwrap_err(), strings::NO_DATA_FOLDER);

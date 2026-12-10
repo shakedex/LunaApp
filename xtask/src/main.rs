@@ -10,6 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use luna_update::{MACOS_FEED_URL, RELEASES_URL as RELEASES};
+
 mod update;
 
 const HELP: &str = "\
@@ -40,8 +42,6 @@ Inputs (environment variables, each with a default):
 
 type Result<T = ()> = std::result::Result<T, String>;
 
-const RELEASES: &str = "https://github.com/shakedex/LunaApp/releases";
-
 /// WinSparkle (Windows updates), pinned to the release Luna was tested with.
 const WINSPARKLE_URL: &str =
     "https://github.com/vslavik/winsparkle/releases/download/v0.9.4/WinSparkle-0.9.4.zip";
@@ -52,10 +52,6 @@ const WINSPARKLE_DIR: &str = "WinSparkle-0.9.4";
 const SPARKLE_URL: &str =
     "https://github.com/sparkle-project/Sparkle/releases/download/2.10.0/Sparkle-2.10.0.tar.xz";
 const SPARKLE_SHA256: &str = "c2bf58aa8387266ac179357b1415d6f2635f044da8be41042af32425dae6da0c";
-
-/// The macOS feed Sparkle reads (Info.plist `SUFeedURL`).
-const MACOS_FEED_URL: &str =
-    "https://github.com/shakedex/LunaApp/releases/latest/download/appcast-macos.xml";
 
 /// The notarytool keychain profile when `LUNA_NOTARY_PROFILE` isn't set.
 const NOTARY_PROFILE: &str = "luna-notary";
@@ -205,6 +201,8 @@ fn installer() -> Result<PathBuf> {
             .arg(format!("/DSourceDir={}", app.display()))
             .arg(format!("/DOutputDir={}", dist.display()))
             .arg(format!("/DRepoDir={}", root.display()))
+            .arg(format!("/DPublisher={}", luna_update::PUBLISHER))
+            .arg(format!("/DMenuLabel={}", luna_shell::LABEL))
             .arg(root.join("packaging").join("windows").join("luna.iss")))?;
         let out = require(out)?;
         write_appcast(
@@ -1098,8 +1096,9 @@ mod tests {
     #[test]
     fn info_plist_has_sparkle_keys() {
         let plist = info_plist("2026.10.0", "PUBKEY=");
+        let feed = format!("<key>SUFeedURL</key><string>{MACOS_FEED_URL}</string>");
         for want in [
-            "<key>SUFeedURL</key><string>https://github.com/shakedex/LunaApp/releases/latest/download/appcast-macos.xml</string>",
+            feed.as_str(),
             "<key>SUPublicEDKey</key><string>PUBKEY=</string>",
             "<key>SUEnableAutomaticChecks</key><true/>",
             "<key>SUScheduledCheckInterval</key><integer>86400</integer>",
