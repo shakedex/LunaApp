@@ -30,6 +30,18 @@ Decoders: luna-decoders `ee114b6`.
 - **Changed:** Settings: empty text fields are empty; the sample text ("The Long
   Night", "Shoot day", "12") is gone. With no LUT chosen the LUT row says "No LUT chosen".
 - **Changed:** The window is at least 800 wide (was 720).
+- **New:** A "Choose folder" button on the first screen. Dropping a folder and clicking
+  anywhere still work.
+- **Changed:** The window can be as short as 560 (was 700), so it fits a laptop screen
+  at 150% scaling. In a short window Settings has less space between its rows and the
+  Moon is smaller.
+- **Fixed:** On the folder screen, Production and the custom fields wrap onto more rows.
+  From five custom fields up, the ends of the row were cut off.
+- **Fixed:** The line under "Report ready" groups thousands, like the count during the
+  run: "1,204 clips, no problems".
+- **Fixed:** Selected text in a field is blue, like the rest of the window. It was amber.
+- **Fixed:** Credits lists everything the installers contain: it lacked the Blackmagic
+  RAW and RED R3D SDKs, FFmpeg, WinSparkle, Sparkle and oxideav-jpegxs.
 - **Changed:** The window opens 720 high (was 640) and is at least 708 high (was 560).
 - **Fixed:** Settings' bottom row (Credits, Check for updates, Discard, Save) was cut
   off at the window's opening size when the LUT row and Right-click menu were showing.

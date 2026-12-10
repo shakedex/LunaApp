@@ -20,3 +20,4 @@ pub use model::{
     MISSING, Report, ReportTheme, Thumbnail, Totals, Unreadable, UnreadableKind, format_bytes,
 };
 pub use pdf::{PdfInspection, TextRun, inspect_pdf, write_pdf};
+pub use view::{CAMERA_REPORT, NO_CLIPS};

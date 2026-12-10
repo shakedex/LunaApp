@@ -94,6 +94,11 @@ pub fn thumbnails(results: Vec<Result<Vec<u8>, String>>) -> Vec<Thumbnail> {
         .collect()
 }
 
+/// What a report is called when nothing else names it.
+pub const REPORT_NAME: &str = "Luna Report";
+/// The folder at a source drive's root that takes the copies of its reports.
+pub const DRIVE_FOLDER: &str = "Luna";
+
 /// `<output_dir>/<name>`, or `<output_dir>/<production> <stamp>` without a
 /// name, with characters no file system accepts
 /// replaced, and " (2)", " (3)"… appended when the folder already exists.
@@ -107,7 +112,7 @@ pub fn output_folder(
     let production = sanitize(production.trim());
     let base = match given {
         Some(n) => n,
-        None if production.is_empty() => format!("Luna Report {stamp}"),
+        None if production.is_empty() => format!("{REPORT_NAME} {stamp}"),
         None => format!("{production} {stamp}"),
     };
     let mut candidate = output_dir.join(&base);
@@ -211,7 +216,7 @@ pub fn write_outputs(
         let stem = folder
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Luna Report".into());
+            .unwrap_or_else(|| REPORT_NAME.into());
         let moved = files.iter().try_for_each(|(ext, _)| {
             std::fs::rename(tmp.join(ext), folder.join(format!("{stem}.{ext}")))
         });

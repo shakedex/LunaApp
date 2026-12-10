@@ -8588,6 +8588,8 @@ dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
  "getrandom",
+ "luna-shell",
+ "luna-update",
  "sha2",
 ]
 

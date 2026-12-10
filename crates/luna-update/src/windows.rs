@@ -34,7 +34,7 @@ impl WinSparkle {
     pub(crate) fn start(&self, feed: &str, public_key: &str, version: &str) -> Result<(), String> {
         let feed = CString::new(feed).map_err(|_| "bad feed URL")?;
         let key = CString::new(public_key).map_err(|_| "bad public key")?;
-        let (company, app, version) = (wide("Shaked Lipszyc"), wide("Luna"), wide(version));
+        let (company, app, version) = (wide(crate::PUBLISHER), wide("Luna"), wide(version));
         // SAFETY: each symbol is declared with its exact winsparkle.h
         // signature; strings outlive the calls (WinSparkle copies them).
         unsafe {

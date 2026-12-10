@@ -5,10 +5,10 @@
 //! [`SettingsStore`]. Until then [`MemorySettingsStore`] keeps everything in
 //! memory for the session.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
-use luna_core::settings::Settings;
+use luna_core::settings::{LOGO_FILE_EXTENSIONS, Settings, default_output_dir};
 
 use crate::strings;
 
@@ -59,7 +59,7 @@ impl SettingsStore for MemorySettingsStore {
             .extension()
             .map(|e| e.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
-        if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "svg") {
+        if !LOGO_FILE_EXTENSIONS.contains(&ext.as_str()) {
             return Err(strings::LOGO_WRONG_TYPE.into());
         }
         let meta = std::fs::metadata(file).map_err(strings::cant_read_file)?;
@@ -73,13 +73,6 @@ impl SettingsStore for MemorySettingsStore {
     fn clear_logo(&self, settings: &mut Settings) {
         settings.logo = None;
     }
-}
-
-/// `Documents/Luna Reports` in the user's home folder.
-/// `Documents/Luna Reports`, from the platform's real Documents folder
-/// (which may be redirected).
-pub fn default_output_dir() -> PathBuf {
-    luna_core::settings::default_output_dir()
 }
 
 #[cfg(test)]

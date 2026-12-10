@@ -8,16 +8,18 @@
 #let d = json("/data.json")
 #let dark = d.theme == "dark"
 
-#let paper = if dark { rgb("#14161a") } else { white }
-#let ink = if dark { rgb("#eceff3") } else { rgb("#17191c") }
-#let graphite = if dark { rgb("#a3abb6") } else { rgb("#5b626c") }
-#let faint = if dark { rgb("#6f7783") } else { rgb("#a2a8b0") }
-#let hairline = if dark { rgb("#2a2f37") } else { rgb("#dadde2") }
-#let band = if dark { rgb("#1d2127") } else { rgb("#f1f2f4") }
-#let tape = rgb("#e9a640")
-#let tape-ink = rgb("#241703")
-#let tungsten = if dark { rgb("#f2b75e") } else { rgb("#94590a") }
-#let problem = if dark { rgb("#f2806f") } else { rgb("#b3402e") }
+// The colours are the theme's, chosen in src/view.rs for this and the HTML.
+// White paper stays greyscale white in the PDF, not an RGB white.
+#let paper = if d.palette.paper == "#ffffff" { white } else { rgb(d.palette.paper) }
+#let ink = rgb(d.palette.ink)
+#let graphite = rgb(d.palette.graphite)
+#let faint = rgb(d.palette.faint)
+#let hairline = rgb(d.palette.hairline)
+#let band = rgb(d.palette.band)
+#let tape = rgb(d.palette.tape)
+#let tape-ink = rgb(d.palette.tape_ink)
+#let tungsten = rgb(d.palette.tungsten)
+#let problem = rgb(d.palette.problem)
 
 // Plex first; the serif only for scripts Plex doesn't cover (Hebrew).
 #let sans = ("IBM Plex Sans", "Libertinus Serif")
@@ -158,9 +160,9 @@
   text(size: 6.8pt, fill: graphite, label)
 }
 #let stats = (
-  stat(str(d.totals.cameras), if d.totals.cameras == 1 { "Camera" } else { "Cameras" }),
-  stat(str(d.totals.cards), if d.totals.cards == 1 { "Card" } else { "Cards" }),
-  stat(str(d.totals.clips), if d.totals.clips == 1 { "Clip" } else { "Clips" }),
+  stat(str(d.totals.cameras), d.stat_labels.cameras),
+  stat(str(d.totals.cards), d.stat_labels.cards),
+  stat(str(d.totals.clips), d.stat_labels.clips),
   stat(d.total_size, "Data"),
 )
 #if d.show_problems {
@@ -188,7 +190,7 @@
 
 #if d.cameras.len() == 0 [
   #v(1em)
-  No camera clips in this folder.
+  #d.no_clips.
 ]
 
 // ---------------------------------------------------------------- clips

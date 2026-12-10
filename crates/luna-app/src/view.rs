@@ -1,10 +1,11 @@
 //! What the main window shows for a given [`Flow`], as plain strings and
 //! numbers. Kept free of Slint types so it can be unit tested.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::flow::{Flow, FlowState, Progress};
 use crate::strings;
+use luna_core::file_name;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ViewPhase {
@@ -148,30 +149,12 @@ fn done_summary(summary: &str, p: &Progress) -> String {
         return summary.trim().to_owned();
     }
     match p.clips_total {
-        Some(1) => strings::ONE_CLIP_NO_PROBLEMS.into(),
-        Some(n) => strings::clips_no_problems(&count(n)),
+        Some(n) => luna_core::run::no_problems(n),
         None => strings::NO_PROBLEMS.into(),
     }
 }
 
-fn file_name(p: &Path) -> String {
-    p.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| p.display().to_string())
-}
-
-/// Formats a count with thousands separators: 12345 → "12,345".
-pub fn count(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
+pub use luna_core::run::count;
 
 #[cfg(test)]
 mod tests {
@@ -195,14 +178,6 @@ mod tests {
         f.pick_source(Ok("A001".into()));
         let (run, _) = f.start().unwrap();
         (f, run)
-    }
-
-    #[test]
-    fn counts_get_thousands_separators() {
-        assert_eq!(count(0), "0");
-        assert_eq!(count(999), "999");
-        assert_eq!(count(1000), "1,000");
-        assert_eq!(count(1234567), "1,234,567");
     }
 
     #[test]
@@ -309,7 +284,7 @@ mod tests {
             },
         );
         f.apply(run, RunEvent::Finished(outcome("")));
-        assert_eq!(main_view(&f).summary, strings::clips_no_problems("12"));
+        assert_eq!(main_view(&f).summary, "12 clips, no problems");
     }
 
     #[test]

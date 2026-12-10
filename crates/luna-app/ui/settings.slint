@@ -20,6 +20,9 @@ export struct Component {
     licence: string,
 }
 
+// What thumbnails are converted to, in the order Settings shows them.
+export enum ColourChoice { rec709, as-recorded, lut }
+
 export global SettingsState {
     in-out property <bool> show-credits;
     in-out property <string> production;
@@ -39,8 +42,7 @@ export global SettingsState {
     in property <bool> can-shell-menu;
     in property <bool> shell-menu;
     in property <string> shell-menu-error;
-    // 0 Rec.709, 1 None, 2 LUT.
-    in property <int> colour;
+    in property <ColourChoice> colour;
     in property <string> lut-name;
     // Recent LUT file names, newest first; the chosen one is marked.
     in property <[string]> recent-luts;
@@ -78,7 +80,7 @@ export global SettingsState {
     callback set-copy-to-source(bool);
     callback set-show-problems(bool);
     callback set-shell-menu(bool);
-    callback set-colour(int);
+    callback set-colour(ColourChoice);
     callback pick-lut();
     callback pick-recent-lut(int);
     callback set-camera-look(bool);
@@ -120,8 +122,9 @@ component TextRow inherits Row {
 
 // The line between two groups in a card, with room around it.
 component GroupRule inherits VerticalLayout {
-    padding-top: 6px;
-    padding-bottom: 6px;
+    in property <bool> tight;
+    padding-top: root.tight ? 3px : 6px;
+    padding-bottom: root.tight ? 3px : 6px;
     Rule { }
 }
 
@@ -161,6 +164,51 @@ component PathField inherits Rectangle {
             text: root.text != "" ? root.text : root.empty;
             color: root.text != "" ? Theme.text : Theme.text-faint;
             horizontal-stretch: 1;
+        }
+    }
+}
+
+// One choice in a menu: an icon and a line of text.
+component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> icon-tint: Theme.text-muted;
+    callback clicked;
+
+    height: Theme.menu-row;
+    border-radius: Theme.radius - 2px;
+    background: ta.has-hover ? Theme.raised-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            width: 14px;
+            height: 14px;
+            source: root.icon;
+            tint: root.icon-tint;
+        }
+
+        Text {
+            text: root.text;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
         }
     }
 }
@@ -230,13 +278,18 @@ component CreditsList inherits Card {
 
 export component SettingsView inherits Rectangle {
     background: Theme.canvas;
+    // A short window: the same page with less air between its rows, so it
+    // still fits without scrolling.
+    property <bool> tight: root.height < 640px;
+    property <length> card-padding: root.tight ? 14px : 22px;
+    property <length> row-gap: root.tight ? 5px : 10px;
 
     VerticalLayout {
         // Back to the moon, or from Credits back to Settings.
         HorizontalLayout {
             padding-left: 14px;
             padding-right: 22px;
-            padding-bottom: 10px;
+            padding-bottom: root.tight ? 4px : 10px;
             spacing: 6px;
             VerticalLayout {
                 alignment: center;
@@ -282,8 +335,8 @@ export component SettingsView inherits Rectangle {
                 horizontal-stretch: 1;
                 preferred-width: 360px;
                 VerticalLayout {
-                    padding: 22px;
-                    spacing: 10px;
+                    padding: root.card-padding;
+                    spacing: root.row-gap;
                     CardTitle {
                         text: Strings.header;
                     }
@@ -313,7 +366,7 @@ export component SettingsView inherits Rectangle {
                                 height: 52px;
                                 border-radius: Theme.radius;
                                 // Logos are mostly drawn for white paper; preview them on light.
-                                background: SettingsState.has-logo ? #f3f4f6 : Theme.field;
+                                background: SettingsState.has-logo ? Theme.paper : Theme.field;
                                 border-width: 1px;
                                 border-color: Theme.line-strong;
                                 if SettingsState.has-logo: Image {
@@ -497,8 +550,8 @@ export component SettingsView inherits Rectangle {
                     VerticalLayout {
                         width: side-scroll.visible-width;
                         alignment: start;
-                        padding: 22px;
-                        spacing: 10px;
+                        padding: root.card-padding;
+                        spacing: root.row-gap;
 
                         CardTitle {
                             text: Strings.report;
@@ -530,7 +583,9 @@ export component SettingsView inherits Rectangle {
                             }
                         }
 
-                        GroupRule { }
+                        GroupRule {
+                            tight: root.tight;
+                        }
 
                         CardTitle {
                             text: Strings.colour;
@@ -557,15 +612,15 @@ export component SettingsView inherits Rectangle {
                                     label: Strings.colour;
                                     options: [Strings.rec709, Strings.colour-none, Strings.lut];
                                     tips: ["", Strings.colour-none-tip, ""];
-                                    selected: SettingsState.colour;
+                                    selected: SettingsState.colour == ColourChoice.rec709 ? 0 : SettingsState.colour == ColourChoice.as-recorded ? 1 : 2;
                                     changed(i) => {
-                                        SettingsState.set-colour(i);
+                                        SettingsState.set-colour(i == 0 ? ColourChoice.rec709 : i == 1 ? ColourChoice.as-recorded : ColourChoice.lut);
                                     }
                                 }
                             }
                         }
 
-                        if SettingsState.colour == 2: Row {
+                        if SettingsState.colour == ColourChoice.lut: Row {
                             label: Strings.lut;
                             lut-box := Rectangle {
                                 HorizontalLayout {
@@ -599,86 +654,27 @@ export component SettingsView inherits Rectangle {
                                     border-width: 1px;
                                     border-color: Theme.line-strong;
                                     drop-shadow-blur: 12px;
-                                    drop-shadow-color: #00000080;
+                                    drop-shadow-color: Theme.shadow;
                                     VerticalLayout {
                                         padding: 4px;
                                         spacing: 2px;
-                                        for name[i] in SettingsState.recent-luts: Rectangle {
-                                            height: 30px;
-                                            border-radius: Theme.radius - 2px;
-                                            background: recent-ta.has-hover ? Theme.raised-hover : transparent;
-                                            accessible-role: button;
-                                            accessible-label: name;
-                                            accessible-action-default => {
+                                        for name[i] in SettingsState.recent-luts: MenuRow {
+                                            text: name;
+                                            icon: @image-url("icons/check.svg");
+                                            icon-tint: i == SettingsState.recent-current ? Theme.text : transparent;
+                                            clicked => {
                                                 SettingsState.pick-recent-lut(i);
-                                            }
-                                            HorizontalLayout {
-                                                padding-left: 8px;
-                                                padding-right: 8px;
-                                                spacing: 8px;
-                                                Icon {
-                                                    y: (parent.height - self.height) / 2;
-                                                    width: 14px;
-                                                    height: 14px;
-                                                    source: @image-url("icons/check.svg");
-                                                    tint: i == SettingsState.recent-current ? Theme.text : transparent;
-                                                }
-
-                                                Text {
-                                                    text: name;
-                                                    color: Theme.text;
-                                                    vertical-alignment: center;
-                                                    overflow: elide;
-                                                    horizontal-stretch: 1;
-                                                }
-                                            }
-
-                                            recent-ta := TouchArea {
-                                                mouse-cursor: pointer;
-                                                clicked => {
-                                                    SettingsState.pick-recent-lut(i);
-                                                }
                                             }
                                         }
                                         if SettingsState.recent-luts.length > 0: Rectangle {
                                             height: 1px;
                                             background: Theme.line;
                                         }
-                                        Rectangle {
-                                            height: 30px;
-                                            border-radius: Theme.radius - 2px;
-                                            background: choose-ta.has-hover ? Theme.raised-hover : transparent;
-                                            accessible-role: button;
-                                            accessible-label: Strings.choose-file;
-                                            accessible-action-default => {
+                                        MenuRow {
+                                            text: Strings.choose-file;
+                                            icon: @image-url("icons/folder-open.svg");
+                                            clicked => {
                                                 SettingsState.pick-lut();
-                                            }
-                                            HorizontalLayout {
-                                                padding-left: 8px;
-                                                padding-right: 8px;
-                                                spacing: 8px;
-                                                Icon {
-                                                    y: (parent.height - self.height) / 2;
-                                                    width: 14px;
-                                                    height: 14px;
-                                                    source: @image-url("icons/folder-open.svg");
-
-                                                }
-
-                                                Text {
-                                                    text: Strings.choose-file;
-                                                    color: Theme.text;
-                                                    vertical-alignment: center;
-                                                    overflow: elide;
-                                                    horizontal-stretch: 1;
-                                                }
-                                            }
-
-                                            choose-ta := TouchArea {
-                                                mouse-cursor: pointer;
-                                                clicked => {
-                                                    SettingsState.pick-lut();
-                                                }
                                             }
                                         }
                                     }
@@ -687,13 +683,15 @@ export component SettingsView inherits Rectangle {
                             }
                         }
 
-                        if SettingsState.colour == 2 && SettingsState.lut-error != "": RowNote {
+                        if SettingsState.colour == ColourChoice.lut && SettingsState.lut-error != "": RowNote {
                             ErrorLine {
                                 text: SettingsState.lut-error;
                             }
                         }
 
-                        GroupRule { }
+                        GroupRule {
+                            tight: root.tight;
+                        }
 
                         CardTitle {
                             text: Strings.save;
@@ -724,7 +722,9 @@ export component SettingsView inherits Rectangle {
                             }
                         }
 
-                        if SettingsState.can-shell-menu: GroupRule { }
+                        if SettingsState.can-shell-menu: GroupRule {
+                            tight: root.tight;
+                        }
 
                         if SettingsState.can-shell-menu: CardTitle {
                             text: Strings.right-click-menu;
@@ -747,7 +747,7 @@ export component SettingsView inherits Rectangle {
         }
 
         if !SettingsState.show-credits: HorizontalLayout {
-            padding: 14px;
+            padding: root.tight ? 8px : 14px;
             padding-left: 22px;
             padding-right: 22px;
             spacing: 10px;
@@ -817,7 +817,7 @@ export component SettingsView inherits Rectangle {
 
     // Asked before unsaved edits are left behind.
     if SettingsState.confirm-leave: Rectangle {
-        background: #000000a6;
+        background: Theme.scrim;
         TouchArea { }
 
         VerticalLayout {
@@ -830,7 +830,7 @@ export component SettingsView inherits Rectangle {
                     border-width: 1px;
                     border-color: Theme.line-strong;
                     drop-shadow-blur: 24px;
-                    drop-shadow-color: #00000080;
+                    drop-shadow-color: Theme.shadow;
                     accessible-role: groupbox;
                     accessible-label: Strings.save-changes;
                     VerticalLayout {

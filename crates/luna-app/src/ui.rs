@@ -5,13 +5,14 @@
 //! into window properties.
 
 use std::cell::{Cell, RefCell};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 
+use luna_core::file_name;
 use luna_core::run::RunRequest;
 use luna_core::settings::Settings;
-use luna_core::settings::{ReportTheme, ThumbnailColour};
+use luna_core::settings::{LOGO_FILE_EXTENSIONS, ReportTheme, ThumbnailColour};
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -55,6 +56,7 @@ pub fn run(
     select_backend()?;
 
     let main = MainWindow::new()?;
+    read_edge_colours(&main);
     // Read when the window is created, at `show`.
     main.set_native_frame(cfg!(target_os = "macos"));
     let settings = store.load();
@@ -204,13 +206,28 @@ fn frame(
 }
 
 #[cfg(windows)]
+thread_local! {
+    /// The window edge's colours, focused then not, read from the theme
+    /// before the window is created.
+    static EDGE: Cell<[slint::Color; 2]> = const { Cell::new([slint::Color::from_rgb_u8(0, 0, 0); 2]) };
+}
+
+/// Takes the edge's colours from the theme: its accent, and a quiet line.
+fn read_edge_colours(main: &MainWindow) {
+    #[cfg(windows)]
+    {
+        let theme = main.global::<Theme>();
+        EDGE.set([theme.get_accent(), theme.get_line_strong()]);
+    }
+    #[cfg(not(windows))]
+    let _ = main;
+}
+
+#[cfg(windows)]
 fn edge_colour(focused: bool) -> slint::winit_030::winit::platform::windows::Color {
     use slint::winit_030::winit::platform::windows::Color;
-    if focused {
-        Color::from_rgb(0x79, 0xca, 0xea)
-    } else {
-        Color::from_rgb(0x2b, 0x33, 0x41)
-    }
+    let colour = EDGE.get()[usize::from(!focused)];
+    Color::from_rgb(colour.red(), colour.green(), colour.blue())
 }
 
 /// The window's edge: Luna blue while it has focus, quieter when it hasn't.
@@ -491,32 +508,25 @@ impl App {
 
     /// The report theme switch saves at once; it has no draft to discard.
     fn set_report_dark(&self, dark: bool) {
-        let mut settings = self.settings.borrow().clone();
-        settings.report_theme = if dark {
+        let theme = if dark {
             ReportTheme::Dark
         } else {
             ReportTheme::Light
         };
-        self.store_now(strings::REPORT_THEME, settings);
-        self.settings_state()
-            .set_report_dark(self.settings.borrow().report_theme == ReportTheme::Dark);
+        self.save_now(strings::REPORT_THEME, |s| s.report_theme = theme);
     }
 
     /// The source-drive copy saves at once, like the report theme.
     fn set_copy_to_source(&self, on: bool) {
-        let mut settings = self.settings.borrow().clone();
-        settings.copy_to_source = on;
-        self.store_now(strings::SOURCE_DRIVE_COPY, settings);
-        self.settings_state()
-            .set_copy_to_source(self.settings.borrow().copy_to_source);
+        self.save_now(strings::SOURCE_DRIVE_COPY, |s| s.copy_to_source = on);
     }
 
     /// The thumbnail colour saves at once, like the report theme.
-    fn set_colour(&self, index: i32) {
-        let colour = match index {
-            1 => ThumbnailColour::AsRecorded,
-            2 => ThumbnailColour::Lut,
-            _ => ThumbnailColour::Rec709,
+    fn set_colour(&self, choice: ColourChoice) {
+        let colour = match choice {
+            ColourChoice::Rec709 => ThumbnailColour::Rec709,
+            ColourChoice::AsRecorded => ThumbnailColour::AsRecorded,
+            ColourChoice::Lut => ThumbnailColour::Lut,
         };
         self.save_now(strings::THUMBNAIL_COLOUR, |s| s.colour = colour);
     }
@@ -542,17 +552,11 @@ impl App {
         });
     }
 
-    /// Saves one setting at once and shows what was stored.
+    /// Saves one setting at once and shows what was stored. A failure is
+    /// shown in Settings, and the switch goes back to what is stored.
     fn save_now(&self, what: &str, change: impl FnOnce(&mut Settings)) {
         let mut settings = self.settings.borrow().clone();
         change(&mut settings);
-        self.store_now(what, settings);
-        self.fill_colour();
-    }
-
-    /// Stores `settings` at once. A failure is shown in Settings, and the
-    /// switch goes back to what is stored.
-    fn store_now(&self, what: &str, settings: Settings) {
         let error = match self.store.save(&settings) {
             Ok(()) => {
                 *self.settings.borrow_mut() = settings;
@@ -564,15 +568,21 @@ impl App {
             }
         };
         self.settings_state().set_save_error(error);
+        self.fill_saved_at_once();
     }
 
-    fn fill_colour(&self) {
+    /// Shows the settings that save the moment they're switched, as stored
+    /// (the list is `settings_edit::saved_at_once`).
+    fn fill_saved_at_once(&self) {
         let s = self.settings_state();
         let settings = self.settings.borrow();
+        s.set_report_dark(settings.report_theme == ReportTheme::Dark);
+        s.set_copy_to_source(settings.copy_to_source);
+        s.set_show_problems(settings.show_problems);
         s.set_colour(match settings.colour {
-            ThumbnailColour::Rec709 => 0,
-            ThumbnailColour::AsRecorded => 1,
-            ThumbnailColour::Lut => 2,
+            ThumbnailColour::Rec709 => ColourChoice::Rec709,
+            ThumbnailColour::AsRecorded => ColourChoice::AsRecorded,
+            ThumbnailColour::Lut => ColourChoice::Lut,
         });
         s.set_lut_name(
             settings
@@ -618,11 +628,7 @@ impl App {
 
     /// Problems in reports save at once, like the source-drive copy.
     fn set_show_problems(&self, on: bool) {
-        let mut settings = self.settings.borrow().clone();
-        settings.show_problems = on;
-        self.store_now(strings::PROBLEMS_SETTING, settings);
-        self.settings_state()
-            .set_show_problems(self.settings.borrow().show_problems);
+        self.save_now(strings::PROBLEMS_SETTING, |s| s.show_problems = on);
     }
 
     /// The right-click menu entry is added or removed at once, like the
@@ -980,8 +986,8 @@ impl App {
             move |on| f(on)
         });
         s.on_set_colour({
-            let f = with_app(self, |app, i: i32| app.set_colour(i));
-            move |i| f(i)
+            let f = with_app(self, |app, choice: ColourChoice| app.set_colour(choice));
+            move |choice| f(choice)
         });
         s.on_set_camera_look({
             let f = with_app(self, |app, on: bool| app.set_camera_look(on));
@@ -1084,15 +1090,12 @@ impl App {
             s.set_author(d.author.clone().into());
             s.set_output_dir(output_text(d).into());
         }
-        s.set_report_dark(self.settings.borrow().report_theme == ReportTheme::Dark);
-        s.set_copy_to_source(self.settings.borrow().copy_to_source);
-        s.set_show_problems(self.settings.borrow().show_problems);
         // Read from the system each time: the installer may have added it.
         s.set_can_shell_menu(cfg!(any(windows, target_os = "macos")));
         s.set_shell_menu(luna_shell::installed());
         s.set_shell_menu_error(SharedString::new());
         s.set_lut_error(SharedString::new());
-        self.fill_colour();
+        self.fill_saved_at_once();
         self.fill_logo();
         self.fill_fields();
         self.refresh_dirty();
@@ -1144,8 +1147,8 @@ impl App {
     }
 
     fn pick_logo(self: &Rc<Self>) {
-        let dialog = rfd::AsyncFileDialog::new()
-            .add_filter(strings::LOGO_FILES, &["png", "jpg", "jpeg", "svg"]);
+        let dialog =
+            rfd::AsyncFileDialog::new().add_filter(strings::LOGO_FILES, &LOGO_FILE_EXTENSIONS);
         self.run_dialog(self.main.window(), dialog, true, |app, path| {
             let mut candidate = app.editor.borrow().draft().clone();
             let result = app.store.set_logo(&mut candidate, &path).and_then(|()| {
@@ -1219,17 +1222,17 @@ impl App {
             move || f(())
         });
         m.on_resize_window({
-            let f = with_app(self, |app, dir: i32| {
+            let f = with_app(self, |app, edge: ResizeEdge| {
                 use slint::winit_030::winit::window::ResizeDirection as D;
-                let direction = match dir {
-                    0 => D::North,
-                    1 => D::South,
-                    2 => D::East,
-                    3 => D::West,
-                    4 => D::NorthEast,
-                    5 => D::NorthWest,
-                    6 => D::SouthEast,
-                    _ => D::SouthWest,
+                let direction = match edge {
+                    ResizeEdge::North => D::North,
+                    ResizeEdge::South => D::South,
+                    ResizeEdge::East => D::East,
+                    ResizeEdge::West => D::West,
+                    ResizeEdge::NorthEast => D::NorthEast,
+                    ResizeEdge::NorthWest => D::NorthWest,
+                    ResizeEdge::SouthEast => D::SouthEast,
+                    ResizeEdge::SouthWest => D::SouthWest,
                 };
                 let _ = app
                     .main
@@ -1289,23 +1292,50 @@ fn sync_fields(model: &VecModel<CustomField>, custom: &[(String, String)]) {
     }
 }
 
+/// Where a credited component ships.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ships {
+    Everywhere,
+    Windows,
+    Mac,
+}
+
+/// Every component `NOTICE` names, and the crates the window is built on.
+const CREDITS: [(&str, &str, Ships); 14] = [
+    ("Slint", "Royalty-free 2.0", Ships::Everywhere),
+    ("Typst", "Apache-2.0", Ships::Everywhere),
+    ("askama", "MIT or Apache-2.0", Ships::Everywhere),
+    ("oxideav-jpegxs", "MIT", Ships::Everywhere),
+    ("rfd", "MIT", Ships::Everywhere),
+    ("open", "MIT", Ships::Everywhere),
+    (
+        "Blackmagic RAW SDK",
+        "Blackmagic RAW SDK licence",
+        Ships::Everywhere,
+    ),
+    ("RED R3D SDK", "R3D SDK licence", Ships::Everywhere),
+    ("FFmpeg", "LGPL", Ships::Windows),
+    ("WinSparkle", "MIT", Ships::Windows),
+    ("Sparkle", "MIT", Ships::Mac),
+    ("IBM Plex Sans", "OFL-1.1", Ships::Everywhere),
+    ("Phosphor Icons", "MIT", Ships::Everywhere),
+    ("NASA SVS CGI Moon Kit", "NASA media", Ships::Everywhere),
+];
+
 fn credits() -> Vec<Component> {
-    [
-        ("Slint", "Royalty-free 2.0"),
-        ("Typst", "Apache-2.0"),
-        ("askama", "MIT or Apache-2.0"),
-        ("rfd", "MIT"),
-        ("open", "MIT"),
-        ("IBM Plex Sans", "OFL-1.1"),
-        ("Phosphor Icons", "MIT"),
-        ("NASA SVS CGI Moon Kit", "NASA media"),
-    ]
-    .into_iter()
-    .map(|(name, licence)| Component {
-        name: name.into(),
-        licence: licence.into(),
-    })
-    .collect()
+    CREDITS
+        .into_iter()
+        .filter(|(_, _, ships)| match ships {
+            Ships::Everywhere => true,
+            Ships::Windows => cfg!(windows),
+            Ships::Mac => cfg!(target_os = "macos"),
+        })
+        .map(|(name, licence, _)| (name, licence))
+        .map(|(name, licence)| Component {
+            name: name.into(),
+            licence: licence.into(),
+        })
+        .collect()
 }
 
 fn apply_view(main: &MainWindow, v: &MainView) {
@@ -1358,15 +1388,44 @@ fn ensure_dir(dir: Option<PathBuf>) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn file_name(p: &Path) -> String {
-    p.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| p.display().to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `NOTICE` is the record of what ships; Credits names the same things.
+    #[test]
+    fn credits_name_what_notice_names() {
+        let notice = include_str!("../../../NOTICE");
+        // The crates the window itself is built on aren't in NOTICE.
+        let window_only = ["rfd", "open"];
+        for (name, _, _) in CREDITS {
+            let name = name.trim_start_matches("NASA SVS ");
+            assert!(
+                window_only.contains(&name) || notice.contains(name),
+                "{name} is credited but NOTICE doesn't name it"
+            );
+        }
+        for shipped in [
+            "Slint",
+            "Typst",
+            "askama",
+            "oxideav-jpegxs",
+            "Blackmagic RAW SDK",
+            "RED R3D SDK",
+            "WinSparkle",
+            "Sparkle",
+            "FFmpeg",
+            "IBM Plex Sans",
+            "Phosphor Icons",
+            "CGI Moon Kit",
+        ] {
+            assert!(notice.contains(shipped), "NOTICE no longer names {shipped}");
+            assert!(
+                CREDITS.iter().any(|(name, _, _)| name.contains(shipped)),
+                "{shipped} is in NOTICE but not in Credits"
+            );
+        }
+    }
 
     #[test]
     fn show_logs_creates_the_folder() {
@@ -1375,6 +1434,13 @@ mod tests {
         let got = ensure_dir(Some(dir.clone())).unwrap();
         assert_eq!(got, dir);
         assert!(dir.is_dir());
+    }
+
+    /// Settings names the right-click entry as the menu shows it.
+    #[test]
+    fn settings_quote_the_right_click_entry() {
+        let strings = include_str!("../ui/strings.slint");
+        assert!(strings.contains(&format!("\\\"{}\\\"", luna_shell::LABEL)));
     }
 
     #[test]

@@ -10,7 +10,8 @@ use luna_worker::pool::{JobOutcome, PoolConfig, PoolError, run_pool};
 use luna_worker::{ClipJob, ClipResult, ColourJob};
 
 use crate::assemble::{
-    OutputFiles, clip_fields, copy_drives, output_folder, thumbnails, write_outputs,
+    DRIVE_FOLDER, OutputFiles, REPORT_NAME, clip_fields, copy_drives, output_folder, thumbnails,
+    write_outputs,
 };
 use crate::identity::resolve_identity;
 use crate::scan::{Scan, outermost, scan_roots};
@@ -21,6 +22,11 @@ use crate::settings::{Settings, ThumbnailColour};
 pub const STRIP: u32 = 3;
 /// Thumbnail width in pixels.
 pub const THUMB_WIDTH: u32 = 640;
+
+/// The fewest and the most worker processes a run starts.
+const WORKERS: std::ops::RangeInclusive<usize> = 2..=6;
+/// How long one clip may take before its worker is stopped.
+const CLIP_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// How to start worker processes.
 #[derive(Debug, Clone)]
@@ -39,8 +45,8 @@ impl WorkerSpec {
         Ok(WorkerSpec {
             exe: std::env::current_exe()?,
             args: vec!["--worker".into()],
-            workers: (cores / 4).clamp(2, 6),
-            timeout: Duration::from_secs(300),
+            workers: (cores / 4).clamp(*WORKERS.start(), *WORKERS.end()),
+            timeout: CLIP_TIMEOUT,
         })
     }
 }
@@ -192,10 +198,7 @@ fn run_name(sources: &[PathBuf]) -> String {
     let Some(first) = sources.first() else {
         return String::new();
     };
-    let name = first.file_name().map_or_else(
-        || first.display().to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    );
+    let name = crate::file_name(first);
     match sources.len() {
         1 => name,
         n => format!("{name} +{}", n - 1),
@@ -347,7 +350,7 @@ fn run_inner(
         .folder
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Luna Report".into());
+        .unwrap_or_else(|| REPORT_NAME.into());
     let (copies, copy_errors) = if settings.copy_to_source {
         copy_to_drives(&files.folder, &roots, &stem, &pdf, &html, &csv)
     } else {
@@ -390,7 +393,7 @@ fn copy_to_drives(
     let report = dunce::canonicalize(report).unwrap_or_else(|_| report.to_path_buf());
     let (mut copies, mut errors) = (Vec::new(), Vec::new());
     for drive in copy_drives(&report, roots) {
-        let target = output_folder(&drive.join("Luna"), "", Some(stem), "");
+        let target = output_folder(&drive.join(DRIVE_FOLDER), "", Some(stem), "");
         match write_outputs(&target, pdf, html, csv) {
             Ok(files) => copies.push(files.folder),
             Err(e) => errors.push(format!(
@@ -712,10 +715,7 @@ fn colour_field(settings: &Settings) -> Option<CustomField> {
     let base = match (settings.colour, &settings.lut) {
         (ThumbnailColour::Rec709, _) => "Rec.709".to_owned(),
         (ThumbnailColour::AsRecorded, _) => "None".to_owned(),
-        (ThumbnailColour::Lut, Some(p)) => p.file_name().map_or_else(
-            || p.display().to_string(),
-            |n| n.to_string_lossy().into_owned(),
-        ),
+        (ThumbnailColour::Lut, Some(p)) => crate::file_name(p),
         (ThumbnailColour::Lut, None) => "LUT".to_owned(),
     };
     let value = if settings.camera_look {
@@ -754,21 +754,49 @@ fn header(settings: &Settings) -> Header {
     }
 }
 
+/// The Done screen's line for a run of `clips` clips with nothing wrong.
+pub fn no_problems(clips: usize) -> String {
+    match clips {
+        1 => "1 clip, no problems".into(),
+        n => format!("{} clips, no problems", count(n)),
+    }
+}
+
 /// One line for the Done screen.
 pub fn summary(report: &Report) -> String {
     let t = report.totals();
     match (t.clips, t.clips_with_problems) {
-        (0, _) => "No camera clips in this folder".into(),
-        (1, 0) => "1 clip, no problems".into(),
-        (n, 0) => format!("{n} clips, no problems"),
+        (0, _) => luna_report::NO_CLIPS.into(),
+        (n, 0) => no_problems(n),
         (1, _) => "The clip needs attention".into(),
-        (n, p) => format!("{p} of {n} clips need attention"),
+        (n, p) => format!("{} of {} clips need attention", count(p), count(n)),
     }
+}
+
+/// A count with thousands separators: 12345 → "12,345".
+pub fn count(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_get_thousands_separators() {
+        assert_eq!(count(0), "0");
+        assert_eq!(count(999), "999");
+        assert_eq!(count(1000), "1,000");
+        assert_eq!(count(1234567), "1,234,567");
+    }
 
     #[test]
     fn run_stops_when_the_lut_is_missing() {

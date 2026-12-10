@@ -9,4 +9,6 @@ publish = false
 base64 = "0.23.1"
 ed25519-dalek = "3.0.0"
 getrandom = "0.4.3"
+luna-shell = { path = "../crates/luna-shell" }
+luna-update = { path = "../crates/luna-update" }
 sha2 = "0.11.1"

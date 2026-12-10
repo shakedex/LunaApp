@@ -4,10 +4,8 @@
 export global Theme {
     out property <string> font: "IBM Plex Sans";
 
-    // Surfaces, darkest to lightest. `chrome` is the toolbar and status bar,
-    // `canvas` the clip area, `surface` the side panels, `raised` panel headers
-    // and controls.
-    out property <color> chrome: #07090d;
+    // Surfaces, darkest to lightest: `canvas` is the window, `field` a text
+    // field, `surface` a card, `raised` buttons, menus and tooltips.
     out property <color> canvas: #0c0f14;
     out property <color> field: #090b0f;
     out property <color> surface: #11151b;
@@ -28,18 +26,37 @@ export global Theme {
     out property <color> accent-soft: #79caea1c;
     out property <color> on-accent: #04141c;
     out property <color> focus: #a9e2f6;
+    // Selected text in a field.
+    out property <color> selection: root.accent.with-alpha(0.35);
 
     out property <color> problem: #f07a6a;
-    out property <color> problem-soft: #f07a6a1c;
+
+    // The title bar's close button under the pointer, as Windows draws it.
+    out property <color> close: #c42b1c;
+    out property <color> close-pressed: #a3261a;
+    out property <color> on-close: #ffffff;
+
+    // Under a menu or a prompt, under a tooltip, and over the page behind a prompt.
+    out property <color> shadow: #00000080;
+    out property <color> shadow-soft: #00000066;
+    out property <color> scrim: #000000a6;
+
+    // White paper, behind a logo's preview.
+    out property <color> paper: #f3f4f6;
 
     out property <length> radius: 4px;
     out property <length> radius-large: 6px;
+    out property <length> radius-small: 3px;
+
+    // A row in a list, a row in a menu, and the widest a message line gets.
+    out property <length> list-row: 36px;
+    out property <length> menu-row: 30px;
+    out property <length> message-width: 420px;
 
     // Type scale: dense, like the tools DITs already use.
-    out property <length> size-tiny: 10px;
     out property <length> size-small: 11px;
     out property <length> size-body: 12px;
+    out property <length> size-button: 13px;
     out property <length> size-lead: 14px;
     out property <length> size-title: 20px;
-    out property <length> size-figure: 44px;
 }

@@ -15,6 +15,22 @@ export struct SourceRow {
 
 export enum Phase { idle, picked, running, done, failed, cancelled }
 
+// The edge or corner of the window a resize starts from.
+export enum ResizeEdge { north, south, east, west, north-east, north-west, south-east, south-west }
+
+// A strip along an edge, or a square in a corner, that resizes the window
+// when the pointer goes down on it. Fills its parent unless placed.
+component ResizeHandle inherits TouchArea {
+    callback grabbed;
+    x: 0;
+    y: 0;
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+            root.grabbed();
+        }
+    }
+}
+
 // A quiet text link: the secondary actions under the moon.
 component TextLink {
     in property <string> text;
@@ -112,14 +128,14 @@ component WindowButton {
     width: 46px;
 
     Rectangle {
-        background: !ta.has-hover ? transparent : root.close ? (ta.pressed ? #a3261a : #c42b1c) : (ta.pressed ? Theme.raised-hover : Theme.raised);
+        background: !ta.has-hover ? transparent : root.close ? (ta.pressed ? Theme.close-pressed : Theme.close) : (ta.pressed ? Theme.raised-hover : Theme.raised);
     }
 
     Icon {
         source: root.icon;
         width: 14px;
         height: 14px;
-        tint: ta.has-hover && root.close ? #ffffff : Theme.text-muted;
+        tint: ta.has-hover && root.close ? Theme.on-close : Theme.text-muted;
     }
 
     ta := TouchArea {
@@ -144,7 +160,6 @@ component FieldBox inherits VerticalLayout {
     callback edited(string);
 
     spacing: 4px;
-    width: 150px;
 
     ClippedText {
         text: root.label;
@@ -170,7 +185,7 @@ export component MainWindow inherits Window {
     in property <bool> native-frame;
     no-frame: !root.native-frame;
     min-width: 800px;
-    min-height: 708px;
+    min-height: 560px;
     preferred-width: 880px;
     preferred-height: 720px;
     background: Theme.canvas;
@@ -225,9 +240,7 @@ export component MainWindow inherits Window {
     callback toggle-maximized();
     callback minimize();
     callback close-window();
-    // 0 north, 1 south, 2 east, 3 west, 4 north-east, 5 north-west,
-    // 6 south-east, 7 south-west.
-    callback resize-window(int);
+    callback resize-window(ResizeEdge);
 
     // macOS matches the system title bar's height.
     property <length> title-height: root.native-frame ? 32px : 44px;
@@ -235,7 +248,33 @@ export component MainWindow inherits Window {
     // The engraved Moon's square: the Moon takes 72% of it, the dial 84%.
     // Smaller while several folders are listed under it.
     property <bool> several: root.phase == Phase.picked && root.sources.length > 1;
-    out property <length> moon-box: root.several ? 200px : 300px;
+    // The folder list shows this many rows, then scrolls.
+    property <int> list-rows: 4;
+    // The report fields under Create report: Production, then the custom
+    // fields, as many to a row as the window is wide.
+    property <int> field-count: 1 + root.header-fields.length;
+    // The window's size, kept by `changed`: read straight from `width` and
+    // `height`, the rows and the Moon would feed the layout that sets them.
+    property <length> window-width: 880px;
+    property <length> window-height: 720px;
+    changed width => {
+        root.window-width = root.width;
+    }
+    changed height => {
+        root.window-height = root.height;
+    }
+    property <int> fields-per-row: max(1, Math.floor((root.window-width - 44px + root.field-gap) / (root.field-width + root.field-gap)));
+    property <int> field-rows: Math.ceil(root.field-count / root.fields-per-row);
+    property <length> field-width: 150px;
+    property <length> field-gap: 10px;
+    property <length> field-row-height: 57px;
+    // What the picked screen puts under the Moon besides the fields' rows,
+    // and what every screen does; the Moon gives way to it on a short window.
+    property <length> under-moon: root.phase != Phase.picked ? 60px
+        : 26px + root.field-rows * root.field-row-height + (root.field-rows - 1) * root.field-gap
+            + (root.several ? min(root.sources.length, root.list-rows) * Theme.list-row : 0px);
+    property <length> moon-room: root.window-height - root.title-height - 170px - root.under-moon;
+    out property <length> moon-box: max(140px, min(root.several ? 200px : 300px, root.moon-room));
     // Where the Moon's centre is, for the sky drawn behind it.
     out property <length> moon-x: moon-frame.absolute-position.x + moon-frame.width / 2;
     out property <length> moon-y: moon-frame.absolute-position.y + moon-frame.height / 2;
@@ -329,7 +368,7 @@ export component MainWindow inherits Window {
                             Rectangle {
                                 width: 54px;
                                 height: 54px;
-                                background: @radial-gradient(circle, #79caea8c 0%, #79caea40 30%, #79caea12 55%, #79caea00 72%);
+                                background: @radial-gradient(circle, Theme.accent.with-alpha(140 / 255) 0%, Theme.accent.with-alpha(64 / 255) 30%, Theme.accent.with-alpha(18 / 255) 55%, Theme.accent.with-alpha(0) 72%);
                             }
 
                             Image {
@@ -479,7 +518,7 @@ export component MainWindow inherits Window {
                         // A solid panel, so the list reads apart from the star chart.
                         Rectangle {
                             width: 540px;
-                            height: min(root.sources.length, 4) * 36px + 2px;
+                            height: min(root.sources.length, root.list-rows) * Theme.list-row + 2px;
                             background: Theme.surface;
                             border-width: 1px;
                             border-color: Theme.line-strong;
@@ -491,10 +530,10 @@ export component MainWindow inherits Window {
                                 y: 1px;
                                 width: parent.width - 2px;
                                 height: parent.height - 2px;
-                                content-height: root.sources.length * 36px;
+                                content-height: root.sources.length * Theme.list-row;
                                 VerticalLayout {
                                     for row[i] in root.sources: Rectangle {
-                                        height: 36px;
+                                        height: Theme.list-row;
                                         // A hairline between rows.
                                         if i > 0: Rectangle {
                                             y: 0;
@@ -539,7 +578,7 @@ export component MainWindow inherits Window {
                                 y: 1px + (-list.content-y) * list.height / list.content-height;
                                 width: 3px;
                                 height: list.height * list.height / list.content-height;
-                                border-radius: 1.5px;
+                                border-radius: self.width / 2;
                                 background: Theme.text-faint;
                             }
                         }
@@ -548,7 +587,7 @@ export component MainWindow inherits Window {
                     if root.source-error != "" && (root.phase == Phase.idle || root.phase == Phase.picked): HorizontalLayout {
                         alignment: center;
                         ErrorLine {
-                            max-width: 420px;
+                            max-width: Theme.message-width;
                             text: root.source-error;
                         }
                     }
@@ -564,6 +603,15 @@ export component MainWindow inherits Window {
                     spacing: 12px;
                     height: 34px;
 
+                    // The visible way in; a drop or a click anywhere does the same.
+                    if root.phase == Phase.idle: LunaButton {
+                        text: Strings.choose-folder;
+                        icon: @image-url("icons/folder-open.svg");
+                        large: true;
+                        clicked => {
+                            root.pick-folder();
+                        }
+                    }
                     if root.phase == Phase.picked: LunaButton {
                         text: Strings.create-report;
                         kind: ButtonKind.primary;
@@ -619,23 +667,26 @@ export component MainWindow inherits Window {
                 }
 
                 // What the report will say, edited in place before it's written.
-                if root.phase == Phase.picked: HorizontalLayout {
-                    alignment: center;
+                // Rows of fields, each row centred.
+                if root.phase == Phase.picked: VerticalLayout {
                     padding-top: 26px;
-                    spacing: 10px;
-                    FieldBox {
-                        label: Strings.production;
-                        text: root.header-production;
-                        edited(t) => {
-                            root.header-production-edited(t);
-                        }
-                    }
-
-                    for field[i] in root.header-fields: FieldBox {
-                        label: field.label;
-                        text: field.value;
-                        edited(t) => {
-                            root.header-field-edited(i, t);
+                    spacing: root.field-gap;
+                    for row in root.field-rows: HorizontalLayout {
+                        alignment: center;
+                        spacing: root.field-gap;
+                        for column in min(root.fields-per-row, root.field-count - row * root.fields-per-row): FieldBox {
+                            // 0 is Production; the custom fields follow it.
+                            property <int> index: row * root.fields-per-row + column;
+                            width: root.field-width;
+                            label: self.index == 0 ? Strings.production : root.header-fields[self.index - 1].label;
+                            text: self.index == 0 ? root.header-production : root.header-fields[self.index - 1].value;
+                            edited(t) => {
+                                if (self.index == 0) {
+                                    root.header-production-edited(t);
+                                } else {
+                                    root.header-field-edited(self.index - 1, t);
+                                }
+                            }
                         }
                     }
                 }
@@ -674,7 +725,7 @@ export component MainWindow inherits Window {
                     alignment: center;
                     padding-top: 10px;
                     ErrorLine {
-                        max-width: 420px;
+                        max-width: Theme.message-width;
                         text: root.copy-error;
                     }
                 }
@@ -683,7 +734,7 @@ export component MainWindow inherits Window {
                     alignment: center;
                     padding-top: 10px;
                     ErrorLine {
-                        max-width: 420px;
+                        max-width: Theme.message-width;
                         text: root.open-error;
                     }
                 }
@@ -706,61 +757,56 @@ export component MainWindow inherits Window {
     // Edges and corners for resizing, when the window has no system frame.
     if !root.is-maximized && !root.native-frame: Rectangle {
         property <length> edge: 5px;
-        TouchArea {
-            y: 0;
+        property <length> corner: self.edge * 2;
+        ResizeHandle {
             height: parent.edge;
             mouse-cursor: MouseCursor.n-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(0); } }
+            grabbed => { root.resize-window(ResizeEdge.north); }
         }
-        TouchArea {
+        ResizeHandle {
             y: parent.height - parent.edge;
             height: parent.edge;
             mouse-cursor: MouseCursor.s-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(1); } }
+            grabbed => { root.resize-window(ResizeEdge.south); }
         }
-        TouchArea {
+        ResizeHandle {
             x: parent.width - parent.edge;
             width: parent.edge;
             mouse-cursor: MouseCursor.e-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(2); } }
+            grabbed => { root.resize-window(ResizeEdge.east); }
         }
-        TouchArea {
-            x: 0;
+        ResizeHandle {
             width: parent.edge;
             mouse-cursor: MouseCursor.w-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(3); } }
+            grabbed => { root.resize-window(ResizeEdge.west); }
         }
-        TouchArea {
-            x: parent.width - parent.edge * 2;
-            y: 0;
-            width: parent.edge * 2;
-            height: parent.edge * 2;
+        ResizeHandle {
+            x: parent.width - parent.corner;
+            width: parent.corner;
+            height: parent.corner;
             mouse-cursor: MouseCursor.ne-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(4); } }
+            grabbed => { root.resize-window(ResizeEdge.north-east); }
         }
-        TouchArea {
-            x: 0;
-            y: 0;
-            width: parent.edge * 2;
-            height: parent.edge * 2;
+        ResizeHandle {
+            width: parent.corner;
+            height: parent.corner;
             mouse-cursor: MouseCursor.nw-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(5); } }
+            grabbed => { root.resize-window(ResizeEdge.north-west); }
         }
-        TouchArea {
-            x: parent.width - parent.edge * 2;
-            y: parent.height - parent.edge * 2;
-            width: parent.edge * 2;
-            height: parent.edge * 2;
+        ResizeHandle {
+            x: parent.width - parent.corner;
+            y: parent.height - parent.corner;
+            width: parent.corner;
+            height: parent.corner;
             mouse-cursor: MouseCursor.se-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(6); } }
+            grabbed => { root.resize-window(ResizeEdge.south-east); }
         }
-        TouchArea {
-            x: 0;
-            y: parent.height - parent.edge * 2;
-            width: parent.edge * 2;
-            height: parent.edge * 2;
+        ResizeHandle {
+            y: parent.height - parent.corner;
+            width: parent.corner;
+            height: parent.corner;
             mouse-cursor: MouseCursor.sw-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(7); } }
+            grabbed => { root.resize-window(ResizeEdge.south-west); }
         }
     }
 }
