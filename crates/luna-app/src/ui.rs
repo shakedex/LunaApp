@@ -528,11 +528,11 @@ impl App {
     }
 
     /// The thumbnail colour saves at once, like the report theme.
-    fn set_colour(&self, index: i32) {
-        let colour = match index {
-            1 => ThumbnailColour::AsRecorded,
-            2 => ThumbnailColour::Lut,
-            _ => ThumbnailColour::Rec709,
+    fn set_colour(&self, choice: ColourChoice) {
+        let colour = match choice {
+            ColourChoice::Rec709 => ThumbnailColour::Rec709,
+            ColourChoice::AsRecorded => ThumbnailColour::AsRecorded,
+            ColourChoice::Lut => ThumbnailColour::Lut,
         };
         self.save_now(strings::THUMBNAIL_COLOUR, |s| s.colour = colour);
     }
@@ -586,9 +586,9 @@ impl App {
         let s = self.settings_state();
         let settings = self.settings.borrow();
         s.set_colour(match settings.colour {
-            ThumbnailColour::Rec709 => 0,
-            ThumbnailColour::AsRecorded => 1,
-            ThumbnailColour::Lut => 2,
+            ThumbnailColour::Rec709 => ColourChoice::Rec709,
+            ThumbnailColour::AsRecorded => ColourChoice::AsRecorded,
+            ThumbnailColour::Lut => ColourChoice::Lut,
         });
         s.set_lut_name(
             settings
@@ -996,8 +996,8 @@ impl App {
             move |on| f(on)
         });
         s.on_set_colour({
-            let f = with_app(self, |app, i: i32| app.set_colour(i));
-            move |i| f(i)
+            let f = with_app(self, |app, choice: ColourChoice| app.set_colour(choice));
+            move |choice| f(choice)
         });
         s.on_set_camera_look({
             let f = with_app(self, |app, on: bool| app.set_camera_look(on));
@@ -1235,17 +1235,17 @@ impl App {
             move || f(())
         });
         m.on_resize_window({
-            let f = with_app(self, |app, dir: i32| {
+            let f = with_app(self, |app, edge: ResizeEdge| {
                 use slint::winit_030::winit::window::ResizeDirection as D;
-                let direction = match dir {
-                    0 => D::North,
-                    1 => D::South,
-                    2 => D::East,
-                    3 => D::West,
-                    4 => D::NorthEast,
-                    5 => D::NorthWest,
-                    6 => D::SouthEast,
-                    _ => D::SouthWest,
+                let direction = match edge {
+                    ResizeEdge::North => D::North,
+                    ResizeEdge::South => D::South,
+                    ResizeEdge::East => D::East,
+                    ResizeEdge::West => D::West,
+                    ResizeEdge::NorthEast => D::NorthEast,
+                    ResizeEdge::NorthWest => D::NorthWest,
+                    ResizeEdge::SouthEast => D::SouthEast,
+                    ResizeEdge::SouthWest => D::SouthWest,
                 };
                 let _ = app
                     .main

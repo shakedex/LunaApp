@@ -8,7 +8,9 @@ use std::rc::Rc;
 
 use luna_app::backdrop::{BackdropRenderer, Sky, place_moon};
 use luna_app::moon::{MoonFrame, MoonRenderer};
-use luna_app::ui::{Component, CustomField, MainWindow, Phase, SettingsState, SourceRow};
+use luna_app::ui::{
+    ColourChoice, Component, CustomField, MainWindow, Phase, SettingsState, SourceRow,
+};
 use slint::platform::software_renderer::{
     MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType,
 };
@@ -69,6 +71,9 @@ fn snap(window: &Rc<MinimalSoftwareWindow>, size: (u32, u32), path: &Path) {
 }
 
 /// Renders once and throws the frame away, so the layout is settled (rows of
+/// The LUT row's Choose button, in Settings at 800 by 560.
+const LUT_MENU: (f32, f32) = (721.0, 302.0);
+
 /// fields are made at the first render) before the Moon's place is read.
 fn settle(window: &Rc<MinimalSoftwareWindow>, size: (u32, u32)) {
     slint::platform::update_timers_and_animations();
@@ -301,7 +306,7 @@ fn main() {
         state.set_can_shell_menu(true);
         state.set_shell_menu(true);
         state.set_copy_to_source(true);
-        state.set_colour(2);
+        state.set_colour(ColourChoice::Lut);
         state.set_lut_name("Show_LogC4_to_Rec709_v3.cube".into());
         state.set_camera_look(true);
         state.set_recent_luts(ModelRc::new(VecModel::from(vec![
@@ -342,7 +347,7 @@ fn main() {
         state.set_output_dir(
             r"\\nas-production-01\shoots\2026\The Long Night\Camera Reports".into(),
         );
-        state.set_colour(2);
+        state.set_colour(ColourChoice::Lut);
         state.set_lut_error("Show_LogC4_to_Rec709_v3.cube: line 4 isn't a LUT row".into());
         state.set_logo_error("logo.png: Use a PNG, JPEG or SVG file.".into());
         state.set_can_shell_menu(true);
@@ -370,6 +375,55 @@ fn main() {
             small,
             &dir.join("7d-settings-bare-small.ppm"),
         );
+        m.hide().unwrap();
+    }
+
+    // Settings at the smallest window: a button with the keyboard focus, then
+    // the LUT menu open.
+    {
+        let m = MainWindow::new().unwrap();
+        let state = m.global::<SettingsState>();
+        state.set_app_version("2026.10.0".into());
+        state.set_output_dir(r"C:\Users\dana\Documents\Luna Reports".into());
+        state.set_colour(ColourChoice::Lut);
+        state.set_lut_name("Show_LogC4_to_Rec709_v3.cube".into());
+        state.set_recent_luts(ModelRc::new(VecModel::from(vec![
+            SharedString::from("Show_LogC4_to_Rec709_v3.cube"),
+            SharedString::from("Night_Ext_v2.cube"),
+        ])));
+        state.set_recent_current(0);
+        m.set_settings_open(true);
+        m.show().unwrap();
+        let small = (800, 560);
+        let window = platform.last_window();
+        window.set_size(PhysicalSize::new(small.0, small.1));
+        settle(&window, small);
+        draw(&m, &mut moon, &mut sky, small, 0.0);
+        let tab: SharedString = slint::platform::Key::Tab.into();
+        for (presses, name) in [
+            (1, "7f-settings-focus-icon"),
+            (5, "7g-settings-focus-button"),
+        ] {
+            for _ in 0..presses {
+                window.dispatch_event(WindowEvent::KeyPressed { text: tab.clone() });
+                window.dispatch_event(WindowEvent::KeyReleased { text: tab.clone() });
+            }
+            snap(&window, small, &dir.join(format!("{name}.ppm")));
+        }
+        let position = LogicalPosition::new(LUT_MENU.0, LUT_MENU.1);
+        window.dispatch_event(WindowEvent::PointerMoved { position });
+        window.dispatch_event(WindowEvent::PointerPressed {
+            position,
+            button: slint::platform::PointerEventButton::Left,
+        });
+        window.dispatch_event(WindowEvent::PointerReleased {
+            position,
+            button: slint::platform::PointerEventButton::Left,
+        });
+        let position = LogicalPosition::new(LUT_MENU.0 - 120.0, LUT_MENU.1 + 62.0);
+        window.dispatch_event(WindowEvent::PointerMoved { position });
+        slint::platform::update_timers_and_animations();
+        snap(&window, small, &dir.join("7h-settings-lut-menu.ppm"));
         m.hide().unwrap();
     }
 

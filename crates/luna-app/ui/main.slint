@@ -15,6 +15,22 @@ export struct SourceRow {
 
 export enum Phase { idle, picked, running, done, failed, cancelled }
 
+// The edge or corner of the window a resize starts from.
+export enum ResizeEdge { north, south, east, west, north-east, north-west, south-east, south-west }
+
+// A strip along an edge, or a square in a corner, that resizes the window
+// when the pointer goes down on it. Fills its parent unless placed.
+component ResizeHandle inherits TouchArea {
+    callback grabbed;
+    x: 0;
+    y: 0;
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+            root.grabbed();
+        }
+    }
+}
+
 // A quiet text link: the secondary actions under the moon.
 component TextLink {
     in property <string> text;
@@ -224,9 +240,7 @@ export component MainWindow inherits Window {
     callback toggle-maximized();
     callback minimize();
     callback close-window();
-    // 0 north, 1 south, 2 east, 3 west, 4 north-east, 5 north-west,
-    // 6 south-east, 7 south-west.
-    callback resize-window(int);
+    callback resize-window(ResizeEdge);
 
     // macOS matches the system title bar's height.
     property <length> title-height: root.native-frame ? 32px : 44px;
@@ -743,61 +757,56 @@ export component MainWindow inherits Window {
     // Edges and corners for resizing, when the window has no system frame.
     if !root.is-maximized && !root.native-frame: Rectangle {
         property <length> edge: 5px;
-        TouchArea {
-            y: 0;
+        property <length> corner: self.edge * 2;
+        ResizeHandle {
             height: parent.edge;
             mouse-cursor: MouseCursor.n-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(0); } }
+            grabbed => { root.resize-window(ResizeEdge.north); }
         }
-        TouchArea {
+        ResizeHandle {
             y: parent.height - parent.edge;
             height: parent.edge;
             mouse-cursor: MouseCursor.s-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(1); } }
+            grabbed => { root.resize-window(ResizeEdge.south); }
         }
-        TouchArea {
+        ResizeHandle {
             x: parent.width - parent.edge;
             width: parent.edge;
             mouse-cursor: MouseCursor.e-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(2); } }
+            grabbed => { root.resize-window(ResizeEdge.east); }
         }
-        TouchArea {
-            x: 0;
+        ResizeHandle {
             width: parent.edge;
             mouse-cursor: MouseCursor.w-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(3); } }
+            grabbed => { root.resize-window(ResizeEdge.west); }
         }
-        TouchArea {
-            x: parent.width - parent.edge * 2;
-            y: 0;
-            width: parent.edge * 2;
-            height: parent.edge * 2;
+        ResizeHandle {
+            x: parent.width - parent.corner;
+            width: parent.corner;
+            height: parent.corner;
             mouse-cursor: MouseCursor.ne-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(4); } }
+            grabbed => { root.resize-window(ResizeEdge.north-east); }
         }
-        TouchArea {
-            x: 0;
-            y: 0;
-            width: parent.edge * 2;
-            height: parent.edge * 2;
+        ResizeHandle {
+            width: parent.corner;
+            height: parent.corner;
             mouse-cursor: MouseCursor.nw-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(5); } }
+            grabbed => { root.resize-window(ResizeEdge.north-west); }
         }
-        TouchArea {
-            x: parent.width - parent.edge * 2;
-            y: parent.height - parent.edge * 2;
-            width: parent.edge * 2;
-            height: parent.edge * 2;
+        ResizeHandle {
+            x: parent.width - parent.corner;
+            y: parent.height - parent.corner;
+            width: parent.corner;
+            height: parent.corner;
             mouse-cursor: MouseCursor.se-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(6); } }
+            grabbed => { root.resize-window(ResizeEdge.south-east); }
         }
-        TouchArea {
-            x: 0;
-            y: parent.height - parent.edge * 2;
-            width: parent.edge * 2;
-            height: parent.edge * 2;
+        ResizeHandle {
+            y: parent.height - parent.corner;
+            width: parent.corner;
+            height: parent.corner;
             mouse-cursor: MouseCursor.sw-resize;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize-window(7); } }
+            grabbed => { root.resize-window(ResizeEdge.south-west); }
         }
     }
 }

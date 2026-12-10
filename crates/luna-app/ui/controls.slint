@@ -72,6 +72,33 @@ export component ClippedText {
     }
 }
 
+// Keyboard focus for a button: Enter or Space presses it.
+component ButtonKeys inherits FocusScope {
+    callback pressed;
+    focus-on-click: false;
+    key-pressed(event) => {
+        if (event.text == Key.Return || event.text == " ") {
+            root.pressed();
+            return accept;
+        }
+        return reject;
+    }
+}
+
+// The ring around a control that has the keyboard focus, `gap` outside it.
+component FocusRing inherits Rectangle {
+    in property <length> gap;
+    Rectangle {
+        x: -root.gap;
+        y: -root.gap;
+        width: root.width + 2 * root.gap;
+        height: root.height + 2 * root.gap;
+        border-radius: Theme.radius + root.gap;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+}
+
 export component LunaButton {
     in property <string> text;
     // Shown on hover, when set.
@@ -135,17 +162,12 @@ export component LunaButton {
         }
     }
 
-    fs := FocusScope {
-        focus-on-click: false;
+    fs := ButtonKeys {
         width: parent.width;
         height: parent.height;
         enabled: root.enabled;
-        key-pressed(event) => {
-            if (event.text == Key.Return || event.text == " ") {
-                root.clicked();
-                return accept;
-            }
-            return reject;
+        pressed => {
+            root.clicked();
         }
     }
 
@@ -165,14 +187,8 @@ export component LunaButton {
         }
     }
 
-    Rectangle {
-        x: -3px;
-        y: -3px;
-        width: parent.width + 6px;
-        height: parent.height + 6px;
-        border-radius: Theme.radius + 3px;
-        border-width: 2px;
-        border-color: Theme.focus;
+    FocusRing {
+        gap: 3px;
         visible: fs.has-focus;
     }
 }
@@ -211,15 +227,10 @@ export component IconButton {
         tint: !root.enabled ? Theme.line-strong : (ta.has-hover && root.danger) ? Theme.problem : ta.has-hover ? Theme.text : Theme.text-muted;
     }
 
-    fs := FocusScope {
-        focus-on-click: false;
+    fs := ButtonKeys {
         enabled: root.enabled;
-        key-pressed(event) => {
-            if (event.text == Key.Return || event.text == " ") {
-                root.clicked();
-                return accept;
-            }
-            return reject;
+        pressed => {
+            root.clicked();
         }
     }
 
@@ -237,14 +248,8 @@ export component IconButton {
         }
     }
 
-    Rectangle {
-        x: -2px;
-        y: -2px;
-        width: parent.width + 4px;
-        height: parent.height + 4px;
-        border-radius: Theme.radius + 2px;
-        border-width: 2px;
-        border-color: Theme.focus;
+    FocusRing {
+        gap: 2px;
         visible: fs.has-focus;
     }
 }
