@@ -82,7 +82,7 @@ impl SettingsEditor {
             .filter(|(l, v)| !(l.is_empty() && v.is_empty()))
             .collect();
         if s.custom.iter().any(|(l, _)| l.is_empty()) {
-            return Err("Give every custom field a label, or remove it.".into());
+            return Err(crate::strings::FIELD_NEEDS_LABEL.into());
         }
         Ok(s)
     }

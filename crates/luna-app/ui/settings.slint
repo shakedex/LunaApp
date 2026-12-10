@@ -6,6 +6,7 @@
 
 import { AboutSlint, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
+import { Strings } from "strings.slint";
 import { LunaButton, ButtonKind, ClippedText, IconButton, TextField, ErrorLine, Icon, Segmented, Checkbox } from "controls.slint";
 
 export struct CustomField {
@@ -67,6 +68,12 @@ export global SettingsState {
     callback pick-output();
     callback save();
     callback cancel();
+    // Back, Esc or closing the window: asks first when edits aren't saved.
+    callback back();
+    // The Strings.save-changes prompt and its answers.
+    in-out property <bool> confirm-leave;
+    callback leave-save();
+    callback leave-discard();
     callback set-report-dark(bool);
     callback set-copy-to-source(bool);
     callback set-show-problems(bool);
@@ -86,10 +93,10 @@ component Rule inherits Rectangle {
 component Row inherits HorizontalLayout {
     in property <string> label;
     spacing: 14px;
-    min-height: 38px;
+    min-height: 32px;
 
     Text {
-        width: 76px;
+        width: 84px;
         text: root.label;
         color: Theme.text-muted;
         vertical-alignment: center;
@@ -100,14 +107,60 @@ component Row inherits HorizontalLayout {
 
 component TextRow inherits Row {
     in-out property <string> text;
-    in property <string> placeholder;
 
     TextField {
+        compact: true;
         label: root.label;
-        placeholder: root.placeholder;
         text <=> root.text;
         edited => {
             SettingsState.text-edited();
+        }
+    }
+}
+
+// The line between two groups in a card, with room around it.
+component GroupRule inherits VerticalLayout {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    Rule { }
+}
+
+// Something under a row's control, e.g. its error: indented past the labels.
+component RowNote inherits HorizontalLayout {
+    padding-left: 98px;
+}
+
+// A file or folder that is chosen, not typed.
+component PathField inherits Rectangle {
+    in property <string> text;
+    // Shown faint while there is none.
+    in property <string> empty;
+    in property <bool> clickable;
+    callback clicked;
+
+    height: 32px;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    background: Theme.field;
+    border-width: 1px;
+    border-color: root.clickable && ta.has-hover ? Theme.text-faint : Theme.line-strong;
+
+    ta := TouchArea {
+        enabled: root.clickable;
+        mouse-cursor: root.clickable ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        ClippedText {
+            text: root.text != "" ? root.text : root.empty;
+            color: root.text != "" ? Theme.text : Theme.text-faint;
+            horizontal-stretch: 1;
         }
     }
 }
@@ -166,7 +219,7 @@ component CreditsList inherits Card {
                 }
 
                 Text {
-                    text: "Luna is MIT licensed";
+                    text: Strings.mit-licensed;
                     color: Theme.text-muted;
                     vertical-alignment: center;
                 }
@@ -189,19 +242,19 @@ export component SettingsView inherits Rectangle {
                 alignment: center;
                 IconButton {
                     icon: @image-url("icons/arrow-left.svg");
-                    label: "Back";
+                    label: Strings.back;
                     clicked => {
                         if (SettingsState.show-credits) {
                             SettingsState.show-credits = false;
                         } else {
-                            SettingsState.cancel();
+                            SettingsState.back();
                         }
                     }
                 }
             }
 
             Text {
-                text: SettingsState.show-credits ? "Credits" : "Settings";
+                text: SettingsState.show-credits ? Strings.credits : Strings.settings;
                 font-size: Theme.size-title;
                 font-weight: 600;
                 color: Theme.text;
@@ -224,111 +277,322 @@ export component SettingsView inherits Rectangle {
             padding-right: 22px;
             spacing: 16px;
 
-            // What the report says and where it goes.
+            // What the report's header says: the text, the logo, the fields.
             Card {
                 horizontal-stretch: 1;
                 preferred-width: 360px;
                 VerticalLayout {
-                    alignment: start;
                     padding: 22px;
                     spacing: 10px;
                     CardTitle {
-                        text: "Report";
+                        text: Strings.header;
+                    }
+
+                    TextRow {
+                        label: Strings.production;
+                        text <=> SettingsState.production;
+                    }
+
+                    TextRow {
+                        label: Strings.company;
+                        text <=> SettingsState.company;
+                    }
+
+                    TextRow {
+                        label: Strings.report-by;
+                        text <=> SettingsState.author;
+                    }
+
+                    Row {
+                        label: Strings.logo;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            Rectangle {
+                                width: 112px;
+                                height: 52px;
+                                border-radius: Theme.radius;
+                                // Logos are mostly drawn for white paper; preview them on light.
+                                background: SettingsState.has-logo ? #f3f4f6 : Theme.field;
+                                border-width: 1px;
+                                border-color: Theme.line-strong;
+                                if SettingsState.has-logo: Image {
+                                    x: 8px;
+                                    y: 6px;
+                                    width: parent.width - 16px;
+                                    height: parent.height - 12px;
+                                    source: SettingsState.logo;
+                                    image-fit: contain;
+                                }
+                                if !SettingsState.has-logo: Icon {
+                                    source: @image-url("icons/image.svg");
+                                    width: 22px;
+                                    height: 22px;
+                                    tint: Theme.text-faint;
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                ClippedText {
+                                    text: SettingsState.has-logo ? SettingsState.logo-name : Strings.logo-types;
+                                    color: Theme.text-muted;
+                                    max-width: 170px;
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    alignment: start;
+                                    LunaButton {
+                                        text: SettingsState.has-logo ? Strings.replace : Strings.choose-logo;
+                                        icon: @image-url("icons/folder-open.svg");
+                                        clicked => {
+                                            SettingsState.pick-logo();
+                                        }
+                                    }
+
+                                    if SettingsState.has-logo: VerticalLayout {
+                                        alignment: center;
+                                        IconButton {
+                                            icon: @image-url("icons/trash.svg");
+                                            label: Strings.remove-logo;
+                                            danger: true;
+                                            clicked => {
+                                                SettingsState.remove-logo();
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if SettingsState.logo-error != "": RowNote {
+                        ErrorLine {
+                            text: SettingsState.logo-error;
+                        }
                     }
 
                     Rectangle {
                         height: 2px;
                     }
 
-                    TextRow {
-                        label: "Production";
-                        placeholder: "The Long Night";
-                        text <=> SettingsState.production;
+                    Rule { }
+
+                    Rectangle {
+                        height: 2px;
                     }
 
-                    TextRow {
-                        label: "Company";
-                        placeholder: "Production company";
-                        text <=> SettingsState.company;
+                    CardTitle {
+                        text: Strings.custom-fields;
                     }
 
-                    TextRow {
-                        label: "Report by";
-                        placeholder: "Your name";
-                        text <=> SettingsState.author;
-                    }
-
-                    Row {
-                        label: "Theme";
-                        HorizontalLayout {
+                    fields-scroll := ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            width: fields-scroll.visible-width;
                             alignment: start;
-                            Segmented {
-                                y: (parent.height - self.height) / 2;
-                                width: 160px;
-                                label: "Report theme";
-                                options: ["Light", "Dark"];
-                                selected: SettingsState.report-dark ? 1 : 0;
-                                changed(i) => {
-                                    SettingsState.set-report-dark(i == 1);
+                            spacing: 8px;
+                            if SettingsState.fields.length > 0: HorizontalLayout {
+                                spacing: 6px;
+                                ColumnLabel {
+                                    horizontal-stretch: 2;
+                                    preferred-width: 90px;
+                                    min-width: 80px;
+                                    text: Strings.field-label;
                                 }
-                            }
-                        }
-                    }
 
-                    Row {
-                        label: "Colour";
-                        HorizontalLayout {
-                            alignment: start;
-                            Segmented {
-                                y: (parent.height - self.height) / 2;
-                                width: 220px;
-                                label: "Thumbnail colour";
-                                options: ["Rec.709", "None", "LUT"];
-                                tips: ["", "The camera's log, unconverted", ""];
-                                selected: SettingsState.colour;
-                                changed(i) => {
-                                    SettingsState.set-colour(i);
+                                ColumnLabel {
+                                    horizontal-stretch: 3;
+                                    preferred-width: 90px;
+                                    min-width: 80px;
+                                    text: Strings.field-value;
                                 }
-                            }
-                        }
-                    }
 
-                    if SettingsState.colour == 2: Row {
-                        label: "LUT";
-                        lut-field := Rectangle {
-                            border-radius: Theme.radius;
-                            background: Theme.field;
-                            border-width: 1px;
-                            border-color: field-ta.has-hover ? Theme.text-faint : Theme.line-strong;
-                            field-ta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    lut-menu.show();
+                                Rectangle {
+                                    width: 3 * 32px + 2 * 6px;
                                 }
                             }
 
-                            HorizontalLayout {
-                                padding: 5px;
-                                padding-left: 12px;
-                                spacing: 8px;
-                                ClippedText {
-                                    text: SettingsState.lut-name;
-                                    horizontal-stretch: 1;
+                            for field[i] in SettingsState.fields: HorizontalLayout {
+                                spacing: 6px;
+                                TextField {
+                                    compact: true;
+                                    horizontal-stretch: 2;
+                                    preferred-width: 90px;
+                                    min-width: 80px;
+                                    label: Strings.label-of-field(i + 1);
+                                    text: field.label;
+                                    edited(t) => {
+                                        SettingsState.label-edited(i, t);
+                                    }
                                 }
 
-                                LunaButton {
-                                    text: "Choose";
-                                    icon: @image-url("icons/caret-down.svg");
+                                TextField {
+                                    compact: true;
+                                    horizontal-stretch: 3;
+                                    preferred-width: 90px;
+                                    min-width: 80px;
+                                    label: Strings.value-of-field(i + 1);
+                                    text: field.value;
+                                    edited(t) => {
+                                        SettingsState.value-edited(i, t);
+                                    }
+                                }
+
+                                IconButton {
+                                    icon: @image-url("icons/caret-up.svg");
+                                    label: Strings.move-field-up(i + 1);
+                                    tip: Strings.move-up;
+                                    enabled: i > 0;
                                     clicked => {
-                                        lut-menu.show();
+                                        SettingsState.move-up(i);
+                                    }
+                                }
+
+                                IconButton {
+                                    icon: @image-url("icons/caret-down.svg");
+                                    label: Strings.move-field-down(i + 1);
+                                    tip: Strings.move-down;
+                                    enabled: i < SettingsState.fields.length - 1;
+                                    clicked => {
+                                        SettingsState.move-down(i);
+                                    }
+                                }
+
+                                IconButton {
+                                    icon: @image-url("icons/trash.svg");
+                                    danger: true;
+                                    label: Strings.remove-field-n(i + 1);
+                                    tip: Strings.remove-field;
+                                    clicked => {
+                                        SettingsState.remove-field(i);
                                     }
                                 }
                             }
 
+                            HorizontalLayout {
+                                alignment: start;
+                                LunaButton {
+                                    text: Strings.add-field;
+                                    icon: @image-url("icons/plus.svg");
+                                    clicked => {
+                                        SettingsState.add-field();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Everything else, a group under each heading.
+            Card {
+                // A little wider than the header: paths are long.
+                horizontal-stretch: 1.2;
+                preferred-width: 400px;
+                // Scrolls only if errors make it taller than the window allows.
+                side-scroll := ScrollView {
+                    VerticalLayout {
+                        width: side-scroll.visible-width;
+                        alignment: start;
+                        padding: 22px;
+                        spacing: 10px;
+
+                        CardTitle {
+                            text: Strings.report;
+                        }
+
+                        Row {
+                            label: Strings.theme;
+                            HorizontalLayout {
+                                alignment: start;
+                                Segmented {
+                                    width: 160px;
+                                    height: 32px;
+                                    label: Strings.report-theme;
+                                    options: [Strings.light, Strings.dark];
+                                    selected: SettingsState.report-dark ? 1 : 0;
+                                    changed(i) => {
+                                        SettingsState.set-report-dark(i == 1);
+                                    }
+                                }
+                            }
+                        }
+
+                        Checkbox {
+                            text: Strings.show-problems;
+                            tip: Strings.show-problems-tip;
+                            checked: SettingsState.show-problems;
+                            toggled(on) => {
+                                SettingsState.set-show-problems(on);
+                            }
+                        }
+
+                        GroupRule { }
+
+                        CardTitle {
+                            text: Strings.colour;
+                        }
+
+                        Checkbox {
+                            text: Strings.camera-look;
+                            tip: Strings.camera-look-tip;
+                            checked: SettingsState.camera-look;
+                            toggled(on) => {
+                                SettingsState.set-camera-look(on);
+                            }
+                        }
+
+                        // With Camera look on, this is what clips without a look
+                        // of their own get.
+                        Row {
+                            label: SettingsState.camera-look ? Strings.other-clips : Strings.all-clips;
+                            HorizontalLayout {
+                                alignment: start;
+                                Segmented {
+                                    width: 220px;
+                                    height: 32px;
+                                    label: Strings.colour;
+                                    options: [Strings.rec709, Strings.colour-none, Strings.lut];
+                                    tips: ["", Strings.colour-none-tip, ""];
+                                    selected: SettingsState.colour;
+                                    changed(i) => {
+                                        SettingsState.set-colour(i);
+                                    }
+                                }
+                            }
+                        }
+
+                        if SettingsState.colour == 2: Row {
+                            label: Strings.lut;
+                            lut-box := Rectangle {
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    PathField {
+                                        text: SettingsState.lut-name;
+                                        empty: Strings.no-lut;
+                                        clickable: true;
+                                        clicked => {
+                                            lut-menu.show();
+                                        }
+                                    }
+
+                                    LunaButton {
+                                        height: 32px;
+                                        text: Strings.choose;
+                                        icon: @image-url("icons/caret-down.svg");
+                                        clicked => {
+                                            lut-menu.show();
+                                        }
+                                    }
+                                }
+
                             lut-menu := PopupWindow {
                                 x: 0;
-                                y: lut-field.height + 4px;
-                                width: lut-field.width;
+                                y: lut-box.height + 4px;
+                                width: lut-box.width;
                                 Rectangle {
                                     border-radius: Theme.radius;
                                     background: Theme.raised;
@@ -385,7 +649,7 @@ export component SettingsView inherits Rectangle {
                                             border-radius: Theme.radius - 2px;
                                             background: choose-ta.has-hover ? Theme.raised-hover : transparent;
                                             accessible-role: button;
-                                            accessible-label: "Choose…";
+                                            accessible-label: Strings.choose-file;
                                             accessible-action-default => {
                                                 SettingsState.pick-lut();
                                             }
@@ -398,11 +662,11 @@ export component SettingsView inherits Rectangle {
                                                     width: 14px;
                                                     height: 14px;
                                                     source: @image-url("icons/folder-open.svg");
-                                                    
+
                                                 }
 
                                                 Text {
-                                                    text: "Choose…";
+                                                    text: Strings.choose-file;
                                                     color: Theme.text;
                                                     vertical-alignment: center;
                                                     overflow: elide;
@@ -420,294 +684,62 @@ export component SettingsView inherits Rectangle {
                                     }
                                 }
                             }
-                        }
-                    }
-
-                    if SettingsState.colour == 2 && SettingsState.lut-error != "": HorizontalLayout {
-                        padding-left: 90px;
-                        ErrorLine {
-                            text: SettingsState.lut-error;
-                        }
-                    }
-
-                    HorizontalLayout {
-                        padding-left: 90px;
-                        Checkbox {
-                            text: "Camera look";
-                            tip: "Use the LUT stored in the clip when it has one";
-                            checked: SettingsState.camera-look;
-                            toggled(on) => {
-                                SettingsState.set-camera-look(on);
                             }
                         }
-                    }
 
-                    Row {
-                        label: "Destination";
-                        Rectangle {
-                            border-radius: Theme.radius;
-                            background: Theme.field;
-                            border-width: 1px;
-                            border-color: Theme.line-strong;
-                            HorizontalLayout {
-                                padding: 5px;
-                                padding-left: 12px;
-                                spacing: 8px;
-                                ClippedText {
-                                    text: SettingsState.output-dir;
-                                    horizontal-stretch: 1;
-                                }
+                        if SettingsState.colour == 2 && SettingsState.lut-error != "": RowNote {
+                            ErrorLine {
+                                text: SettingsState.lut-error;
+                            }
+                        }
 
-                                LunaButton {
-                                    text: "Change";
-                                    icon: @image-url("icons/folder-open.svg");
-                                    clicked => {
-                                        SettingsState.pick-output();
-                                    }
+                        GroupRule { }
+
+                        CardTitle {
+                            text: Strings.save;
+                        }
+
+                        Row {
+                            label: Strings.save-to;
+                            PathField {
+                                text: SettingsState.output-dir;
+                            }
+
+                            LunaButton {
+                                height: 32px;
+                                text: Strings.change;
+                                icon: @image-url("icons/folder-open.svg");
+                                clicked => {
+                                    SettingsState.pick-output();
                                 }
                             }
                         }
-                    }
 
-                    HorizontalLayout {
-                        padding-left: 90px;
                         Checkbox {
-                            text: "Also save on the source drive";
-                            tip: "Also write the report to a Luna folder at the root of each source drive";
+                            text: Strings.copy-to-source;
+                            tip: Strings.copy-to-source-tip;
                             checked: SettingsState.copy-to-source;
                             toggled(on) => {
                                 SettingsState.set-copy-to-source(on);
                             }
                         }
-                    }
 
-                    HorizontalLayout {
-                        padding-left: 90px;
-                        Checkbox {
-                            text: "Show problems in reports";
-                            tip: "Print clip warnings and unreadable files in the report";
-                            checked: SettingsState.show-problems;
-                            toggled(on) => {
-                                SettingsState.set-show-problems(on);
-                            }
+                        if SettingsState.can-shell-menu: GroupRule { }
+
+                        if SettingsState.can-shell-menu: CardTitle {
+                            text: Strings.right-click-menu;
                         }
-                    }
 
-                    if SettingsState.can-shell-menu: HorizontalLayout {
-                        padding-left: 90px;
-                        Checkbox {
-                            text: "Right-click menu";
-                            tip: "Add \"Create Luna report\" to the right-click menu on folders and drives";
+                        if SettingsState.can-shell-menu: Checkbox {
+                            text: Strings.add-to-right-click;
                             checked: SettingsState.shell-menu;
                             toggled(on) => {
                                 SettingsState.set-shell-menu(on);
                             }
                         }
-                    }
 
-                    if SettingsState.shell-menu-error != "": HorizontalLayout {
-                        padding-left: 90px;
-                        ErrorLine {
+                        if SettingsState.shell-menu-error != "": ErrorLine {
                             text: SettingsState.shell-menu-error;
-                        }
-                    }
-                }
-            }
-
-            // The logo and the custom fields printed in the header.
-            Card {
-                horizontal-stretch: 1;
-                preferred-width: 360px;
-                VerticalLayout {
-                    padding: 22px;
-                    spacing: 12px;
-                    CardTitle {
-                        text: "Logo";
-                    }
-
-                    HorizontalLayout {
-                        spacing: 14px;
-                        alignment: start;
-                        Rectangle {
-                            width: 132px;
-                            height: 60px;
-                            border-radius: Theme.radius;
-                            // Logos are mostly drawn for white paper; preview them on light.
-                            background: SettingsState.has-logo ? #f3f4f6 : Theme.field;
-                            border-width: 1px;
-                            border-color: Theme.line-strong;
-                            if SettingsState.has-logo: Image {
-                                x: 8px;
-                                y: 8px;
-                                width: parent.width - 16px;
-                                height: parent.height - 16px;
-                                source: SettingsState.logo;
-                                image-fit: contain;
-                            }
-                            if !SettingsState.has-logo: Icon {
-                                source: @image-url("icons/image.svg");
-                                width: 22px;
-                                height: 22px;
-                                tint: Theme.text-faint;
-                            }
-                        }
-
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 8px;
-                            ClippedText {
-                                text: SettingsState.has-logo ? SettingsState.logo-name : "PNG, JPEG or SVG";
-                                color: Theme.text-muted;
-                                max-width: 200px;
-                            }
-
-                            HorizontalLayout {
-                                spacing: 6px;
-                                alignment: start;
-                                LunaButton {
-                                    text: SettingsState.has-logo ? "Replace" : "Choose logo";
-                                    icon: @image-url("icons/folder-open.svg");
-                                    clicked => {
-                                        SettingsState.pick-logo();
-                                    }
-                                }
-
-                                if SettingsState.has-logo: IconButton {
-                                    icon: @image-url("icons/trash.svg");
-                                    label: "Remove logo";
-                                    danger: true;
-                                    clicked => {
-                                        SettingsState.remove-logo();
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if SettingsState.logo-error != "": ErrorLine {
-                        text: SettingsState.logo-error;
-                    }
-
-                    Rectangle {
-                        height: 4px;
-                    }
-
-                    Rule { }
-
-                    Rectangle {
-                        height: 4px;
-                    }
-
-                    CardTitle {
-                        text: "Fields";
-                    }
-
-                    fields-scroll := ScrollView {
-                        vertical-stretch: 1;
-                        VerticalLayout {
-                            width: fields-scroll.visible-width;
-                            alignment: start;
-                            spacing: 8px;
-                            if SettingsState.fields.length > 0: HorizontalLayout {
-                                spacing: 6px;
-                                ColumnLabel {
-                                    horizontal-stretch: 2;
-                                    preferred-width: 90px;
-                                    min-width: 80px;
-                                    text: "Label";
-                                }
-
-                                ColumnLabel {
-                                    horizontal-stretch: 3;
-                                    preferred-width: 90px;
-                                    min-width: 80px;
-                                    text: "Value";
-                                }
-
-                                Rectangle {
-                                    width: 3 * 32px + 2 * 6px;
-                                }
-                            }
-
-                            for field[i] in SettingsState.fields: HorizontalLayout {
-                                spacing: 6px;
-                                TextField {
-                                    horizontal-stretch: 2;
-                                    preferred-width: 90px;
-                                    min-width: 80px;
-                                    label: "Label of field " + (i + 1);
-                                    text: field.label;
-                                    placeholder: "Shoot day";
-                                    edited(t) => {
-                                        SettingsState.label-edited(i, t);
-                                    }
-                                }
-
-                                TextField {
-                                    horizontal-stretch: 3;
-                                    preferred-width: 90px;
-                                    min-width: 80px;
-                                    label: "Value of field " + (i + 1);
-                                    text: field.value;
-                                    placeholder: "12";
-                                    edited(t) => {
-                                        SettingsState.value-edited(i, t);
-                                    }
-                                }
-
-                                VerticalLayout {
-                                    alignment: center;
-                                    horizontal-stretch: 0;
-                                    IconButton {
-                                        icon: @image-url("icons/caret-up.svg");
-                                        label: "Move field " + (i + 1) + " up";
-                                        tip: "Move up";
-                                        enabled: i > 0;
-                                        clicked => {
-                                            SettingsState.move-up(i);
-                                        }
-                                    }
-                                }
-
-                                VerticalLayout {
-                                    alignment: center;
-                                    horizontal-stretch: 0;
-                                    IconButton {
-                                        icon: @image-url("icons/caret-down.svg");
-                                        label: "Move field " + (i + 1) + " down";
-                                        tip: "Move down";
-                                        enabled: i < SettingsState.fields.length - 1;
-                                        clicked => {
-                                            SettingsState.move-down(i);
-                                        }
-                                    }
-                                }
-
-                                VerticalLayout {
-                                    alignment: center;
-                                    horizontal-stretch: 0;
-                                    IconButton {
-                                        icon: @image-url("icons/trash.svg");
-                                        danger: true;
-                                        label: "Remove field " + (i + 1);
-                                        tip: "Remove field";
-                                        clicked => {
-                                            SettingsState.remove-field(i);
-                                        }
-                                    }
-                                }
-                            }
-
-                            HorizontalLayout {
-                                alignment: start;
-                                LunaButton {
-                                    text: "Add field";
-                                    icon: @image-url("icons/plus.svg");
-                                    clicked => {
-                                        SettingsState.add-field();
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -720,7 +752,7 @@ export component SettingsView inherits Rectangle {
             padding-right: 22px;
             spacing: 10px;
             LunaButton {
-                text: "Credits";
+                text: Strings.credits;
                 kind: ButtonKind.quiet;
                 clicked => {
                     SettingsState.show-credits = true;
@@ -730,13 +762,13 @@ export component SettingsView inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 Text {
-                    text: "Luna " + SettingsState.app-version;
+                    text: Strings.version(SettingsState.app-version);
                     color: Theme.text-faint;
                 }
             }
 
             if SettingsState.can-check-updates: LunaButton {
-                text: "Check for updates";
+                text: Strings.check-for-updates;
                 kind: ButtonKind.quiet;
                 clicked => {
                     SettingsState.check-for-updates();
@@ -744,7 +776,7 @@ export component SettingsView inherits Rectangle {
             }
 
             LunaButton {
-                text: "Show logs";
+                text: Strings.show-logs;
                 kind: ButtonKind.quiet;
                 clicked => {
                     SettingsState.show-logs();
@@ -758,14 +790,14 @@ export component SettingsView inherits Rectangle {
                     text: SettingsState.save-error;
                 }
                 if SettingsState.save-error == "": Text {
-                    text: SettingsState.can-save ? "Unsaved changes" : "";
+                    text: SettingsState.can-save ? Strings.unsaved-changes : "";
                     color: Theme.text-muted;
                     horizontal-alignment: right;
                 }
             }
 
             LunaButton {
-                text: "Discard";
+                text: Strings.discard;
                 enabled: SettingsState.can-save;
                 clicked => {
                     SettingsState.cancel();
@@ -773,11 +805,72 @@ export component SettingsView inherits Rectangle {
             }
 
             LunaButton {
-                text: "Save";
+                text: Strings.save;
                 kind: ButtonKind.primary;
                 enabled: SettingsState.can-save;
                 clicked => {
                     SettingsState.save();
+                }
+            }
+        }
+    }
+
+    // Asked before unsaved edits are left behind.
+    if SettingsState.confirm-leave: Rectangle {
+        background: #000000a6;
+        TouchArea { }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    border-radius: Theme.radius-large;
+                    background: Theme.raised;
+                    border-width: 1px;
+                    border-color: Theme.line-strong;
+                    drop-shadow-blur: 24px;
+                    drop-shadow-color: #00000080;
+                    accessible-role: groupbox;
+                    accessible-label: Strings.save-changes;
+                    VerticalLayout {
+                        padding: 22px;
+                        spacing: 20px;
+                        CardTitle {
+                            text: Strings.save-changes;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            LunaButton {
+                                text: Strings.cancel;
+                                kind: ButtonKind.quiet;
+                                clicked => {
+                                    SettingsState.confirm-leave = false;
+                                }
+                            }
+
+                            Rectangle {
+                                min-width: 40px;
+                                horizontal-stretch: 1;
+                            }
+
+                            LunaButton {
+                                text: Strings.discard;
+                                clicked => {
+                                    SettingsState.leave-discard();
+                                }
+                            }
+
+                            LunaButton {
+                                text: Strings.save;
+                                kind: ButtonKind.primary;
+                                clicked => {
+                                    SettingsState.leave-save();
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

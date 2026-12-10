@@ -23,6 +23,7 @@ use crate::launch::LaunchRun;
 use crate::moon::{MoonFrame, MoonRenderer};
 use crate::settings_edit::SettingsEditor;
 use crate::settings_store::SettingsStore;
+use crate::strings;
 use crate::update_state::{Action, UpdateState};
 use crate::view::{MainView, ViewPhase, main_view};
 
@@ -70,6 +71,7 @@ pub fn run(
         update: Cell::new(UpdateState::default()),
         updater: RefCell::new(None),
         preset: RefCell::new(None),
+        leave: Cell::new(Leave::Close),
         main,
     });
     App::wire(&app);
@@ -88,14 +90,24 @@ pub fn run(
         },
     );
     #[cfg(target_os = "macos")]
-    let _menu = crate::mac_menu::install({
-        let weak = Rc::downgrade(&app);
-        move || {
-            if let Some(app) = weak.upgrade() {
-                app.open_settings();
+    let _menu = crate::mac_menu::install(
+        {
+            let weak = Rc::downgrade(&app);
+            move || {
+                if let Some(app) = weak.upgrade() {
+                    app.open_settings();
+                }
             }
-        }
-    });
+        },
+        {
+            let weak = Rc::downgrade(&app);
+            move || {
+                if let Some(app) = weak.upgrade() {
+                    app.request_leave(Leave::Quit);
+                }
+            }
+        },
+    );
     app.main.show()?;
     match preset {
         Some(Ok(launch)) => app.start_preset(launch),
@@ -237,6 +249,18 @@ struct App {
     /// The run handed over at launch; Create report on its source runs it
     /// again over the settings as they are then.
     preset: RefCell<Option<LaunchRun>>,
+    /// What follows the "Save changes?" prompt once it's answered.
+    leave: Cell<Leave>,
+}
+
+/// Why Settings is being left.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Leave {
+    /// Back to the main window.
+    #[default]
+    Close,
+    /// The window is closing.
+    Quit,
 }
 
 /// The Moon's motion: it turns slowly, and its phase and dial ease toward the
@@ -356,10 +380,15 @@ impl App {
         app.wire_settings();
         app.wire_window();
 
-        // Closing the main window quits.
-        m.window().on_close_requested(|| {
-            let _ = slint::quit_event_loop();
-            slint::CloseRequestResponse::HideWindow
+        // Closing the main window quits, after asking about unsaved settings.
+        m.window().on_close_requested({
+            let weak = Rc::downgrade(app);
+            move || {
+                if let Some(app) = weak.upgrade() {
+                    app.request_leave(Leave::Quit);
+                }
+                slint::CloseRequestResponse::KeepWindowShown
+            }
         });
 
         // Folders dragged onto the window.
@@ -468,10 +497,7 @@ impl App {
         } else {
             ReportTheme::Light
         };
-        match self.store.save(&settings) {
-            Ok(()) => *self.settings.borrow_mut() = settings,
-            Err(e) => tracing::error!("Couldn't save the report theme: {e}"),
-        }
+        self.store_now(strings::REPORT_THEME, settings);
         self.settings_state()
             .set_report_dark(self.settings.borrow().report_theme == ReportTheme::Dark);
     }
@@ -480,10 +506,7 @@ impl App {
     fn set_copy_to_source(&self, on: bool) {
         let mut settings = self.settings.borrow().clone();
         settings.copy_to_source = on;
-        match self.store.save(&settings) {
-            Ok(()) => *self.settings.borrow_mut() = settings,
-            Err(e) => tracing::error!("Couldn't save the source-drive copy: {e}"),
-        }
+        self.store_now(strings::SOURCE_DRIVE_COPY, settings);
         self.settings_state()
             .set_copy_to_source(self.settings.borrow().copy_to_source);
     }
@@ -495,21 +518,21 @@ impl App {
             2 => ThumbnailColour::Lut,
             _ => ThumbnailColour::Rec709,
         };
-        self.save_now("thumbnail colour", |s| s.colour = colour);
+        self.save_now(strings::THUMBNAIL_COLOUR, |s| s.colour = colour);
     }
 
     fn set_camera_look(&self, on: bool) {
-        self.save_now("camera look", |s| s.camera_look = on);
+        self.save_now(strings::CAMERA_LOOK, |s| s.camera_look = on);
     }
 
     fn pick_lut(self: &Rc<Self>) {
-        let dialog = rfd::AsyncFileDialog::new().add_filter("LUT (.cube)", &["cube"]);
+        let dialog = rfd::AsyncFileDialog::new().add_filter(strings::LUT_FILES, &["cube"]);
         self.run_dialog(self.main.window(), dialog, true, |app, path| {
             let mut candidate = app.settings.borrow().clone();
             match candidate.set_lut(&path) {
                 Ok(()) => {
                     app.settings_state().set_lut_error(SharedString::new());
-                    app.save_now("LUT", |s| {
+                    app.save_now(strings::LUT, |s| {
                         s.lut = candidate.lut.clone();
                         s.recent_luts = candidate.recent_luts.clone();
                     });
@@ -523,11 +546,24 @@ impl App {
     fn save_now(&self, what: &str, change: impl FnOnce(&mut Settings)) {
         let mut settings = self.settings.borrow().clone();
         change(&mut settings);
-        match self.store.save(&settings) {
-            Ok(()) => *self.settings.borrow_mut() = settings,
-            Err(e) => tracing::error!("Couldn't save the {what}: {e}"),
-        }
+        self.store_now(what, settings);
         self.fill_colour();
+    }
+
+    /// Stores `settings` at once. A failure is shown in Settings, and the
+    /// switch goes back to what is stored.
+    fn store_now(&self, what: &str, settings: Settings) {
+        let error = match self.store.save(&settings) {
+            Ok(()) => {
+                *self.settings.borrow_mut() = settings;
+                SharedString::new()
+            }
+            Err(e) => {
+                tracing::error!("Couldn't save the {what}: {e}");
+                strings::cant_save(what, e).into()
+            }
+        };
+        self.settings_state().set_save_error(error);
     }
 
     fn fill_colour(&self) {
@@ -571,7 +607,7 @@ impl App {
         match candidate.set_lut(&path) {
             Ok(()) => {
                 self.settings_state().set_lut_error(SharedString::new());
-                self.save_now("LUT", |s| {
+                self.save_now(strings::LUT, |s| {
                     s.lut = candidate.lut.clone();
                     s.recent_luts = candidate.recent_luts.clone();
                 });
@@ -584,10 +620,7 @@ impl App {
     fn set_show_problems(&self, on: bool) {
         let mut settings = self.settings.borrow().clone();
         settings.show_problems = on;
-        match self.store.save(&settings) {
-            Ok(()) => *self.settings.borrow_mut() = settings,
-            Err(e) => tracing::error!("Couldn't save the problems setting: {e}"),
-        }
+        self.store_now(strings::PROBLEMS_SETTING, settings);
         self.settings_state()
             .set_show_problems(self.settings.borrow().show_problems);
     }
@@ -605,10 +638,7 @@ impl App {
             Ok(()) => s.set_shell_menu_error(SharedString::new()),
             Err(e) => {
                 tracing::error!("Couldn't change the right-click menu: {e}");
-                let what = if on { "add" } else { "remove" };
-                s.set_shell_menu_error(
-                    format!("Couldn't {what} the right-click menu entry: {e}").into(),
-                );
+                s.set_shell_menu_error(strings::cant_change_menu(on, e).into());
             }
         }
         s.set_shell_menu(luna_shell::installed());
@@ -771,8 +801,8 @@ impl App {
         let opened = ensure_dir(luna_log::logs_dir())
             .and_then(|dir| open::that_detached(dir).map_err(|e| e.to_string()));
         if let Err(e) = opened {
-            let error = format!("Couldn't open the logs folder: {e}");
-            self.settings_state().set_save_error(error.into());
+            self.settings_state()
+                .set_save_error(strings::cant_open_logs(e).into());
         }
     }
 
@@ -791,14 +821,11 @@ impl App {
             _ => return,
         };
         let error = if !path.exists() {
-            format!(
-                "{} isn't there any more. It may have been moved or deleted.",
-                file_name(&path)
-            )
+            strings::output_gone(&file_name(&path))
         } else {
             match open::that_detached(&path) {
                 Ok(()) => String::new(),
-                Err(e) => format!("Couldn't open {}: {e}", file_name(&path)),
+                Err(e) => strings::cant_open(&file_name(&path), e),
             }
         };
         self.main.set_open_error(error.into());
@@ -864,6 +891,7 @@ impl App {
             s.set_logo_error(SharedString::new());
             s.set_save_error(SharedString::new());
             s.set_show_credits(false);
+            s.set_confirm_leave(false);
             self.fill_settings();
         }
         self.main.set_settings_open(true);
@@ -871,7 +899,42 @@ impl App {
 
     fn close_settings(&self) {
         self.editor.borrow_mut().revert();
+        self.settings_state().set_confirm_leave(false);
         self.main.set_settings_open(false);
+    }
+
+    /// Leaves Settings, or quits, asking first when edits aren't saved.
+    fn request_leave(&self, leave: Leave) {
+        if self.main.get_settings_open() && self.editor.borrow().is_dirty() {
+            self.leave.set(leave);
+            self.settings_state().set_confirm_leave(true);
+        } else {
+            self.finish_leave(leave);
+        }
+    }
+
+    fn finish_leave(&self, leave: Leave) {
+        match leave {
+            Leave::Close => self.close_settings(),
+            Leave::Quit => {
+                let _ = slint::quit_event_loop();
+            }
+        }
+    }
+
+    /// The prompt's answer: save first, or throw the edits away.
+    fn answer_leave(&self, save: bool) {
+        self.settings_state().set_confirm_leave(false);
+        if save {
+            if !self.save_settings() {
+                return;
+            }
+        } else {
+            self.close_settings();
+        }
+        if self.leave.get() == Leave::Quit {
+            let _ = slint::quit_event_loop();
+        }
     }
 
     fn wire_settings(self: &Rc<Self>) {
@@ -988,11 +1051,25 @@ impl App {
             move || f(())
         });
         s.on_save({
-            let f = unit(|a| a.save_settings());
+            let f = unit(|a| {
+                a.save_settings();
+            });
             move || f(())
         });
         s.on_cancel({
             let f = unit(|a| a.close_settings());
+            move || f(())
+        });
+        s.on_back({
+            let f = unit(|a| a.request_leave(Leave::Close));
+            move || f(())
+        });
+        s.on_leave_save({
+            let f = unit(|a| a.answer_leave(true));
+            move || f(())
+        });
+        s.on_leave_discard({
+            let f = unit(|a| a.answer_leave(false));
             move || f(())
         });
     }
@@ -1068,16 +1145,14 @@ impl App {
 
     fn pick_logo(self: &Rc<Self>) {
         let dialog = rfd::AsyncFileDialog::new()
-            .add_filter("Logo (PNG, JPEG, SVG)", &["png", "jpg", "jpeg", "svg"]);
+            .add_filter(strings::LOGO_FILES, &["png", "jpg", "jpeg", "svg"]);
         self.run_dialog(self.main.window(), dialog, true, |app, path| {
             let mut candidate = app.editor.borrow().draft().clone();
             let result = app.store.set_logo(&mut candidate, &path).and_then(|()| {
                 let shown = candidate.logo.as_deref().unwrap_or(&path);
                 slint::Image::load_from_path(shown)
                     .map(|_| ())
-                    .map_err(|_| {
-                        "Luna couldn't read that image. Use a PNG, JPEG or SVG file.".to_string()
-                    })
+                    .map_err(|_| strings::LOGO_UNREADABLE.to_string())
             });
             let s = app.settings_state();
             match result {
@@ -1087,12 +1162,13 @@ impl App {
                     app.fill_logo();
                     app.refresh_dirty();
                 }
-                Err(e) => s.set_logo_error(format!("{}: {e}", file_name(&path)).into()),
+                Err(e) => s.set_logo_error(strings::file_error(&file_name(&path), e).into()),
             }
         });
     }
 
-    fn save_settings(&self) {
+    /// Whether the draft was saved; a failure stays on the page.
+    fn save_settings(&self) -> bool {
         let validated = self.editor.borrow().validated_over(&self.settings.borrow());
         let result = validated.and_then(|s| self.store.save(&s).map(|()| s));
         match result {
@@ -1101,8 +1177,12 @@ impl App {
                 *self.settings.borrow_mut() = saved;
                 self.render();
                 self.main.set_settings_open(false);
+                true
             }
-            Err(e) => self.settings_state().set_save_error(e.into()),
+            Err(e) => {
+                self.settings_state().set_save_error(e.into());
+                false
+            }
         }
     }
 
@@ -1130,8 +1210,9 @@ impl App {
             let f = unit(|app| app.main.window().set_minimized(true));
             move || f(())
         });
-        m.on_close_window(|| {
-            let _ = slint::quit_event_loop();
+        m.on_close_window({
+            let f = unit(|app| app.request_leave(Leave::Quit));
+            move || f(())
         });
         m.on_show_update({
             let f = unit(|app| app.check_for_updates());
@@ -1272,7 +1353,7 @@ fn output_text(s: &Settings) -> String {
 /// Creates the logs folder if it's missing so the file manager has
 /// something to open.
 fn ensure_dir(dir: Option<PathBuf>) -> Result<PathBuf, String> {
-    let dir = dir.ok_or("Luna has no local data folder on this system")?;
+    let dir = dir.ok_or(strings::NO_DATA_FOLDER)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
 }
@@ -1298,9 +1379,6 @@ mod tests {
 
     #[test]
     fn show_logs_without_a_data_folder_is_an_error() {
-        assert_eq!(
-            ensure_dir(None).unwrap_err(),
-            "Luna has no local data folder on this system"
-        );
+        assert_eq!(ensure_dir(None).unwrap_err(), strings::NO_DATA_FOLDER);
     }
 }

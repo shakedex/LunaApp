@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::backend::{RunEvent, RunOutcome};
+use crate::strings;
 
 /// Counts shown while a run is in progress. `None` until the run reports them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -281,15 +282,11 @@ impl Flow {
 
 /// A source must be an existing, readable directory.
 pub fn validate_source(path: &Path) -> Result<PathBuf, String> {
-    let meta = std::fs::metadata(path)
-        .map_err(|_| format!("{} doesn't exist or can't be reached.", path.display()))?;
+    let meta = std::fs::metadata(path).map_err(|_| strings::source_missing(path))?;
     if !meta.is_dir() {
-        return Err(format!(
-            "{} is a file. Pick the folder that holds the camera originals.",
-            name_of(path)
-        ));
+        return Err(strings::source_is_file(&name_of(path)));
     }
-    std::fs::read_dir(path).map_err(|e| format!("Luna can't read {}: {e}", path.display()))?;
+    std::fs::read_dir(path).map_err(|e| strings::source_unreadable(path, e))?;
     Ok(path.to_path_buf())
 }
 

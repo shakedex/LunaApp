@@ -94,6 +94,6 @@ fn preset() -> Option<Result<LaunchRun, String>> {
     };
     Some(match cli.command {
         Command::Report(args) => Ok(LaunchRun::new(args)),
-        Command::Inspect(_) | Command::Mcp => Err("Use luna-cli for inspect and mcp".into()),
+        Command::Inspect(_) | Command::Mcp => Err(luna_app::strings::USE_LUNA_CLI.into()),
     })
 }

@@ -253,6 +253,8 @@ export component TextField {
     in-out property <string> text;
     in property <string> placeholder;
     in property <string> label;
+    // 32px high, as in Settings; 38px otherwise.
+    in property <bool> compact;
     callback edited(string);
 
     accessible-role: text-input;
@@ -263,7 +265,7 @@ export component TextField {
         root.edited(value);
     }
     forward-focus: input;
-    min-height: 38px;
+    min-height: root.compact ? 32px : 38px;
     min-width: 120px;
     horizontal-stretch: 1;
     vertical-stretch: 0;

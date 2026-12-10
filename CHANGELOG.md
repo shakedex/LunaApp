@@ -13,6 +13,29 @@ Decoders: luna-decoders `ee114b6`.
 - **New:** Tooltips on icon buttons, on paths and names cut off with "…", on Open PDF,
   Open HTML, Open CSV and Show in folder (the file or folder), and on the Settings
   switches whose label doesn't say what they do.
+- **New:** Leaving Settings with unsaved changes asks "Save changes?": Save, Discard or
+  Cancel. Back, Esc, closing the window and Quit all ask.
+- **New:** Esc leaves Settings and Credits. Enter creates the report once a folder is
+  picked.
+- **Changed:** The update window lists what's new, fixed and changed. It showed the
+  GitHub release page.
+- **Changed:** Settings is arranged by what each setting is for: Header (production,
+  company, report by, logo, custom fields), Report (theme, Show problems in reports),
+  Colour (Camera look, colour, LUT), Save (Save to, Also save a copy on the source
+  drive) and Right-click menu. "Fields" is now "Custom fields", "Destination" is "Save
+  to". Fields, switches and buttons are one height.
+- **Changed:** Settings: Camera look sits above the colour choice. The colour row is
+  labelled "All clips", or "Other clips" with Camera look on: the colour for clips
+  with no look of their own.
+- **Changed:** Settings: empty text fields are empty; the sample text ("The Long
+  Night", "Shoot day", "12") is gone. With no LUT chosen the LUT row says "No LUT chosen".
+- **Changed:** The window is at least 800 wide (was 720).
+- **Changed:** The window opens 720 high (was 640) and is at least 708 high (was 560).
+- **Fixed:** Settings' bottom row (Credits, Check for updates, Discard, Save) was cut
+  off at the window's opening size when the LUT row and Right-click menu were showing.
+- **Fixed:** A Settings switch that can't be saved says why under the page. It went
+  back to its old position with no message.
+- **Fixed:** macOS: a strip of the star chart showed between the title bar and Settings.
 - **Fixed:** Screen readers read a text field's contents once, not twice.
 - **Changed:** MXF clips that are clip-wrapped or have an unusable index no longer need
   attention; the run log still notes it.
