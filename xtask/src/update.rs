@@ -128,8 +128,109 @@ pub fn verify_feed(feed: &str, file: &[u8], public_key: &str) -> Result<(), Stri
         .map_err(|_| "the feed's signature doesn't match the file it points at".to_string())
 }
 
-/// A one-item Sparkle appcast for `version`.
-pub fn appcast(version: &str, notes_url: &str, enclosure: &Enclosure) -> String {
+/// The release notes as the page the update window shows: what's new, fixed
+/// and changed, each under its heading. `markdown` is the release's
+/// `packaging/release-notes` file; its download list (the `- ` lines) is for
+/// the release page only and is left out here.
+pub fn notes_html(markdown: &str) -> String {
+    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+    let markdown = markdown.replace("\r\n", "\n");
+    for para in markdown.split("\n\n").map(str::trim) {
+        if para.is_empty() || para.starts_with("- ") {
+            continue;
+        }
+        let (kind, text) = ["New", "Fixed", "Changed"]
+            .iter()
+            .find_map(|k| Some((*k, para.strip_prefix(k)?.strip_prefix(": ")?)))
+            .unwrap_or(("", para));
+        let text = inline(&capitalised(&text.replace('\n', " ")));
+        match groups.last_mut() {
+            Some((k, items)) if k == kind => items.push(text),
+            _ => groups.push((kind.to_owned(), vec![text])),
+        }
+    }
+    let mut body = String::new();
+    for (kind, items) in &groups {
+        if kind.is_empty() {
+            for item in items {
+                body += &format!("<p>{item}</p>\n");
+            }
+        } else {
+            body += &format!("<h2>{kind}</h2>\n<ul>\n");
+            for item in items {
+                body += &format!("<li>{item}</li>\n");
+            }
+            body += "</ul>\n";
+        }
+    }
+    format!(
+        r#"<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<style>
+body {{ font: 13px/1.45 -apple-system, "Segoe UI", sans-serif; margin: 14px 16px; }}
+h2 {{ font-size: 13px; margin: 14px 0 4px; }}
+h2:first-child {{ margin-top: 0; }}
+ul {{ margin: 0; padding-left: 20px; }}
+li {{ margin: 0 0 6px; }}
+code {{ font-family: Consolas, Menlo, monospace; font-size: 12px; }}
+</style>
+</head>
+<body>
+{body}</body>
+</html>
+"#
+    )
+}
+
+fn capitalised(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(c) => c.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// Escapes `text` and turns `**bold**`, `*italic*` and `` `code` `` into HTML.
+fn inline(text: &str) -> String {
+    let mut out = String::new();
+    let mut open: Vec<&str> = Vec::new();
+    let mut rest = escape(text);
+    while !rest.is_empty() {
+        let (mark, tag) = if rest.starts_with("**") {
+            ("**", "b")
+        } else if rest.starts_with('*') {
+            ("*", "i")
+        } else if rest.starts_with('`') {
+            ("`", "code")
+        } else {
+            let c = rest.remove(0);
+            out.push(c);
+            continue;
+        };
+        // Inside code, only the closing backtick means anything.
+        if open.last() == Some(&"code") && tag != "code" {
+            out += mark;
+        } else if open.last() == Some(&tag) {
+            open.pop();
+            out += &format!("</{tag}>");
+        } else {
+            open.push(tag);
+            out += &format!("<{tag}>");
+        }
+        rest.drain(..mark.len());
+    }
+    while let Some(tag) = open.pop() {
+        out += &format!("</{tag}>");
+    }
+    out
+}
+
+/// A one-item Sparkle appcast for `version`. `notes` is the HTML page the
+/// update window shows ([`notes_html`]), carried in the feed itself.
+pub fn appcast(version: &str, notes: &str, enclosure: &Enclosure) -> String {
     let v = escape(version);
     let args = enclosure
         .installer_arguments
@@ -145,14 +246,15 @@ pub fn appcast(version: &str, notes_url: &str, enclosure: &Enclosure) -> String 
       <title>Luna {v}</title>
       <sparkle:version>{v}</sparkle:version>
       <sparkle:shortVersionString>{v}</sparkle:shortVersionString>
-      <sparkle:releaseNotesLink>{notes}</sparkle:releaseNotesLink>
+      <description><![CDATA[{notes}]]></description>
       <enclosure url="{url}" length="{length}" type="application/octet-stream"
             sparkle:edSignature="{sig}"{args}/>
     </item>
   </channel>
 </rss>
 "#,
-        notes = escape(notes_url),
+        // "]]>" would end the CDATA section early.
+        notes = notes.replace("]]>", "]]]]><![CDATA[>"),
         url = escape(&enclosure.url),
         length = enclosure.length,
         sig = escape(&enclosure.signature),
@@ -216,10 +318,46 @@ mod tests {
     }
 
     #[test]
+    fn appcast_carries_the_notes_and_no_link() {
+        let xml = appcast("2026.10.0", "<p>a ]]> b</p>", &windows_enclosure());
+        assert!(xml.contains("<description><![CDATA[<p>a ]]]]><![CDATA[> b</p>]]></description>"));
+        assert!(!xml.contains("releaseNotesLink"));
+    }
+
+    #[test]
     fn appcast_escapes() {
-        let xml = appcast("2026.10.0", "a&b", &windows_enclosure());
+        let mut enclosure = windows_enclosure();
+        enclosure.url = "a&b".into();
+        let xml = appcast("2026.10.0", "", &enclosure);
         assert!(xml.contains("a&amp;b"));
         assert!(!xml.contains("a&b"));
+    }
+
+    #[test]
+    fn notes_group_by_kind_without_the_download_list() {
+        let html = notes_html(
+            "- **Windows:** `Luna-setup.exe`. Unsigned.\n- **macOS:** `Luna.dmg`.\n\n\
+             New: **Camera look** for Sony & ARRI (`--camera-look`).\n\n\
+             New: texture.\n\nFixed: a 2 * 3 cast,\nnow gone.\n\nThanks.\n",
+        );
+        assert!(!html.contains("setup.exe") && !html.contains("dmg"));
+        assert!(html.contains(
+            "<h2>New</h2>\n<ul>\n<li><b>Camera look</b> for Sony &amp; ARRI \
+             (<code>--camera-look</code>).</li>\n<li>Texture.</li>\n</ul>"
+        ));
+        assert!(html.contains("<h2>Fixed</h2>\n<ul>\n<li>A 2 <i> 3 cast, now gone.</i></li>"));
+        assert!(html.contains("<p>Thanks.</p>"));
+        assert_eq!(html.matches("<h2>").count(), 2);
+    }
+
+    #[test]
+    fn every_release_note_file_makes_notes() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../packaging/release-notes");
+        for entry in fs::read_dir(dir).unwrap() {
+            let html = notes_html(&fs::read_to_string(entry.unwrap().path()).unwrap());
+            assert!(html.contains("<li>") || html.contains("<p>"), "{html}");
+            assert!(!html.contains("SmartScreen shows"), "{html}");
+        }
     }
 
     #[test]

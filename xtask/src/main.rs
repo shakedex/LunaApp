@@ -439,7 +439,7 @@ fn write_appcast(
         signature: update::sign(key, &bytes),
         installer_arguments: installer_arguments.map(str::to_owned),
     };
-    let notes = format!("{RELEASES}/tag/v{version}");
+    let notes = update::notes_html(&read(&release_notes(version)?)?);
     write(path, &update::appcast(version, &notes, &enclosure))?;
     println!("Feed: {}", path.display());
     Ok(())

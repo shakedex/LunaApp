@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::flow::{Flow, FlowState, Progress};
+use crate::strings;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ViewPhase {
@@ -129,9 +130,15 @@ fn fill_sources(v: &mut MainView, sources: &[PathBuf]) {
 }
 
 fn fill_counts(v: &mut MainView, p: &Progress) {
-    v.files_found = p.files_found.map(count).unwrap_or_else(|| "–".into());
+    v.files_found = p
+        .files_found
+        .map(count)
+        .unwrap_or_else(|| strings::NO_COUNT.into());
     v.clips_done = count(p.clips_done);
-    v.clips_total = p.clips_total.map(count).unwrap_or_else(|| "–".into());
+    v.clips_total = p
+        .clips_total
+        .map(count)
+        .unwrap_or_else(|| strings::NO_COUNT.into());
     v.problems = count(p.problems);
     v.has_problems = p.problems > 0;
 }
@@ -141,9 +148,9 @@ fn done_summary(summary: &str, p: &Progress) -> String {
         return summary.trim().to_owned();
     }
     match p.clips_total {
-        Some(1) => "1 clip, no problems".into(),
-        Some(n) => format!("{} clips, no problems", count(n)),
-        None => "No problems".into(),
+        Some(1) => strings::ONE_CLIP_NO_PROBLEMS.into(),
+        Some(n) => strings::clips_no_problems(&count(n)),
+        None => strings::NO_PROBLEMS.into(),
     }
 }
 
@@ -302,7 +309,7 @@ mod tests {
             },
         );
         f.apply(run, RunEvent::Finished(outcome("")));
-        assert_eq!(main_view(&f).summary, "12 clips, no problems");
+        assert_eq!(main_view(&f).summary, strings::clips_no_problems("12"));
     }
 
     #[test]

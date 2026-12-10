@@ -1,5 +1,6 @@
 //! macOS: Luna's menu bar, laid out the native way. The app menu has About,
-//! Settings… (⌘,), Services, Hide and Quit; the Window menu has Minimize,
+//! Settings… (⌘,), Services, Hide and Quit Luna (⌘Q, Luna's own item, so
+//! unsaved settings are asked about first); the Window menu has Minimize,
 //! Zoom and Full Screen. Slint's own default menu is turned off for this
 //! (`ui::select_backend`): it has no place for Settings.
 
@@ -10,28 +11,45 @@ use muda::accelerator::{Accelerator, Code, Modifiers};
 use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 
 const SETTINGS: &str = "luna.settings";
+const QUIT: &str = "luna.quit";
+
+type Handler = RefCell<Option<Box<dyn Fn()>>>;
 
 thread_local! {
-    /// What Settings… does, on the UI thread.
-    static ON_SETTINGS: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
+    /// What Settings… and Quit Luna do, on the UI thread.
+    static ON_SETTINGS: Handler = const { RefCell::new(None) };
+    static ON_QUIT: Handler = const { RefCell::new(None) };
+}
+
+fn call(handler: &'static std::thread::LocalKey<Handler>) {
+    let _ = slint::invoke_from_event_loop(move || {
+        handler.with(|f| {
+            if let Some(f) = f.borrow().as_ref() {
+                f();
+            }
+        });
+    });
 }
 
 /// Puts Luna's menu bar up. Keep the returned menu for as long as the app runs.
-pub fn install(on_settings: impl Fn() + 'static) -> Menu {
+pub fn install(on_settings: impl Fn() + 'static, on_quit: impl Fn() + 'static) -> Menu {
     ON_SETTINGS.with(|f| *f.borrow_mut() = Some(Box::new(on_settings)));
+    ON_QUIT.with(|f| *f.borrow_mut() = Some(Box::new(on_quit)));
     // muda calls back on the main thread, from AppKit; the handler must be
     // `Send`, so it goes through Slint's event loop to reach the window.
     MenuEvent::set_event_handler(Some(Arc::new(|event: MenuEvent| {
-        if event.id().0 == SETTINGS {
-            let _ = slint::invoke_from_event_loop(|| {
-                ON_SETTINGS.with(|f| {
-                    if let Some(f) = f.borrow().as_ref() {
-                        f();
-                    }
-                });
-            });
+        match event.id().0.as_str() {
+            SETTINGS => call(&ON_SETTINGS),
+            QUIT => call(&ON_QUIT),
+            _ => {}
         }
     })));
+    let quit = MenuItem::with_id(
+        QUIT,
+        "Quit Luna",
+        true,
+        Some(Accelerator::new(Modifiers::META, Code::KeyQ)),
+    );
 
     let settings = MenuItem::with_id(
         SETTINGS,
@@ -53,7 +71,7 @@ pub fn install(on_settings: impl Fn() + 'static) -> Menu {
             &PredefinedMenuItem::hide_others(None),
             &PredefinedMenuItem::show_all(None),
             &PredefinedMenuItem::separator(),
-            &PredefinedMenuItem::quit(None),
+            &quit,
         ],
     )
     .expect("app menu");

@@ -1,0 +1,145 @@
+// Every label in Luna's window, in one place. Messages built in Rust (errors,
+// the line under "Report ready") are in `src/strings.rs`.
+//
+// Each one is wrapped in @tr, so a translation can replace it later.
+
+export global Strings {
+    // ----- Title bar -----
+    out property <string> app-name: "Luna";
+    out property <string> update: @tr("Update");
+    out property <string> settings: @tr("Settings");
+    out property <string> minimise: @tr("Minimise");
+    out property <string> maximise: @tr("Maximise");
+    out property <string> restore: @tr("Restore");
+    out property <string> close: @tr("Close");
+
+    // ----- Waiting for a folder -----
+    out property <string> drop-folder: @tr("Drop a camera folder");
+    out property <string> drop-release: @tr("Release to use this folder");
+    out property <string> or-click: @tr("or click anywhere to choose one");
+
+    // ----- Folders picked -----
+    out property <string> create-report: @tr("Create report");
+    out property <string> change-folder: @tr("Change folder");
+    out property <string> remove: @tr("Remove");
+    pure public function folders(n: int) -> string {
+        return @tr("{n} folder" | "{n} folders" % n);
+    }
+    // Read out for the × beside a folder.
+    pure public function remove-named(name: string) -> string {
+        return @tr("Remove {}", name);
+    }
+
+    // ----- Running -----
+    out property <string> looking-for-clips: @tr("Looking for clips");
+    out property <string> stopping: @tr("Stopping");
+    out property <string> cancel: @tr("Cancel");
+    // Both counts arrive formatted, e.g. "1,204".
+    pure public function clips-progress(done: string, total: string) -> string {
+        return @tr("{} of {} clips", done, total);
+    }
+    pure public function need-attention(count: string) -> string {
+        return @tr("{} need attention", count);
+    }
+
+    // ----- Finished -----
+    out property <string> report-ready: @tr("Report ready");
+    out property <string> report-not-written: @tr("Report not written");
+    out property <string> cancelled: @tr("Cancelled");
+    out property <string> nothing-written: @tr("Nothing was written.");
+    out property <string> open-pdf: @tr("Open PDF");
+    out property <string> open-html: @tr("Open HTML");
+    out property <string> open-csv: @tr("Open CSV");
+    out property <string> show-in-folder: @tr("Show in folder");
+    out property <string> new-report: @tr("New report");
+    out property <string> back: @tr("Back");
+
+    // ----- Settings: the header -----
+    out property <string> header: @tr("Header");
+    out property <string> production: @tr("Production");
+    out property <string> company: @tr("Company");
+    out property <string> report-by: @tr("Report by");
+
+    // ----- Settings: the report -----
+    out property <string> report: @tr("Report");
+    out property <string> theme: @tr("Theme");
+    // Read out for the Light / Dark switch.
+    out property <string> report-theme: @tr("Report theme");
+    out property <string> light: @tr("Light");
+    out property <string> dark: @tr("Dark");
+    out property <string> show-problems: @tr("Show problems in reports");
+    out property <string> show-problems-tip: @tr("Print clip warnings and unreadable files in the report");
+
+    // ----- Settings: colour -----
+    out property <string> colour: @tr("Colour");
+    out property <string> camera-look: @tr("Camera look");
+    out property <string> camera-look-tip: @tr("Use the LUT stored in the clip when it has one");
+    // The colour row's label: with Camera look on, it is for the clips that
+    // have no look of their own.
+    out property <string> all-clips: @tr("All clips");
+    out property <string> other-clips: @tr("Other clips");
+    out property <string> rec709: "Rec.709";
+    out property <string> colour-none: @tr("None");
+    out property <string> colour-none-tip: @tr("The camera's log, unconverted");
+    out property <string> lut: "LUT";
+    out property <string> no-lut: @tr("No LUT chosen");
+    out property <string> choose: @tr("Choose");
+    out property <string> choose-file: @tr("Choose…");
+
+    // ----- Settings: saving -----
+    out property <string> save: @tr("Save");
+    out property <string> save-to: @tr("Save to");
+    out property <string> change: @tr("Change");
+    out property <string> copy-to-source: @tr("Also save a copy on the source drive");
+    out property <string> copy-to-source-tip: @tr("Also write the report to a Luna folder at the root of each source drive");
+
+    // ----- Settings: the right-click menu -----
+    out property <string> right-click-menu: @tr("Right-click menu");
+    out property <string> add-to-right-click: @tr("Add \"Create Luna report\" to the right-click menu");
+
+    // ----- Settings: the logo -----
+    out property <string> logo: @tr("Logo");
+    out property <string> logo-types: @tr("PNG, JPEG or SVG");
+    out property <string> choose-logo: @tr("Choose logo");
+    out property <string> replace: @tr("Replace");
+    out property <string> remove-logo: @tr("Remove logo");
+
+    // ----- Settings: custom fields -----
+    out property <string> custom-fields: @tr("Custom fields");
+    out property <string> field-label: @tr("Label");
+    out property <string> field-value: @tr("Value");
+    out property <string> add-field: @tr("Add field");
+    out property <string> move-up: @tr("Move up");
+    out property <string> move-down: @tr("Move down");
+    out property <string> remove-field: @tr("Remove field");
+    // Read out for each row's controls; `n` counts from 1.
+    pure public function label-of-field(n: int) -> string {
+        return @tr("Label of field {}", n);
+    }
+    pure public function value-of-field(n: int) -> string {
+        return @tr("Value of field {}", n);
+    }
+    pure public function move-field-up(n: int) -> string {
+        return @tr("Move field {} up", n);
+    }
+    pure public function move-field-down(n: int) -> string {
+        return @tr("Move field {} down", n);
+    }
+    pure public function remove-field-n(n: int) -> string {
+        return @tr("Remove field {}", n);
+    }
+
+    // ----- Settings: the bottom row -----
+    out property <string> credits: @tr("Credits");
+    out property <string> check-for-updates: @tr("Check for updates");
+    out property <string> show-logs: @tr("Show logs");
+    out property <string> unsaved-changes: @tr("Unsaved changes");
+    out property <string> discard: @tr("Discard");
+    out property <string> save-changes: @tr("Save changes?");
+    pure public function version(version: string) -> string {
+        return @tr("Luna {}", version);
+    }
+
+    // ----- Credits -----
+    out property <string> mit-licensed: @tr("Luna is MIT licensed");
+}

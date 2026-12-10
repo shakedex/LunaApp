@@ -24,7 +24,8 @@ Camera reports as PDF, HTML and CSV, for Windows and macOS.
 ## The report
 
 Drop a card or a whole shoot drive on Luna's window. Every clip is grouped by
-camera and reel, with its metadata and a strip of three stills.
+camera and reel, with its metadata and a strip of three stills. Several folders
+dropped together make one report.
 
 <table>
   <tr>
@@ -46,6 +47,7 @@ camera and reel, with its metadata and a strip of three stills.
 | **Smart Sorting** | Drop a whole drive. Every card is sorted by camera and reel |
 | **Your Branding** | Logo, production, company and your own fields like shoot day or location |
 | **Rec.709, log or your LUT** | RAW to Rec.709, bring your own LUT, or use the embedded LUT with Camera Look on supported cameras¹ |
+| **Right-click** | "Create Luna report" on folders and drives in Explorer and Finder |
 | **Script it** | `luna-cli` makes reports from a terminal or a script, and over MCP for AI agents ([guide](automation/README.md)) |
 
 ¹ Camera Look: Blackmagic RAW, Sony VENICE 2 (X-OCN) and BURANO (XAVC), ARRI ALEXA 35 and ALEXA Mini LF (MXF).

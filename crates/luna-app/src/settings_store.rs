@@ -10,6 +10,8 @@ use std::sync::Mutex;
 
 use luna_core::settings::Settings;
 
+use crate::strings;
+
 pub trait SettingsStore {
     fn load(&self) -> Settings;
     fn save(&self, settings: &Settings) -> Result<(), String>;
@@ -58,11 +60,11 @@ impl SettingsStore for MemorySettingsStore {
             .map(|e| e.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
         if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "svg") {
-            return Err("Use a PNG, JPEG or SVG file.".into());
+            return Err(strings::LOGO_WRONG_TYPE.into());
         }
-        let meta = std::fs::metadata(file).map_err(|e| format!("Can't read that file: {e}"))?;
+        let meta = std::fs::metadata(file).map_err(strings::cant_read_file)?;
         if meta.len() == 0 {
-            return Err("That file is empty.".into());
+            return Err(strings::FILE_EMPTY.into());
         }
         settings.logo = Some(file.to_path_buf());
         Ok(())
@@ -105,7 +107,7 @@ mod tests {
         let store = MemorySettingsStore::default();
         let mut s = Settings::default();
         let err = store.set_logo(&mut s, Path::new("logo.gif")).unwrap_err();
-        assert_eq!(err, "Use a PNG, JPEG or SVG file.");
+        assert_eq!(err, strings::LOGO_WRONG_TYPE);
         assert_eq!(s.logo, None);
     }
 

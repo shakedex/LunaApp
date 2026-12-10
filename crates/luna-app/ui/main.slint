@@ -5,6 +5,7 @@
 import { Theme } from "theme.slint";
 import { LunaButton, ButtonKind, ClippedText, ErrorLine, Icon, IconButton, TextField, TipBox } from "controls.slint";
 import { SettingsView, SettingsState, CustomField } from "settings.slint";
+import { Strings } from "strings.slint";
 
 // One picked folder on the picked screen.
 export struct SourceRow {
@@ -54,7 +55,7 @@ component UpdatePill {
     callback clicked;
 
     accessible-role: button;
-    accessible-label: "Update";
+    accessible-label: Strings.update;
     accessible-action-default => {
         root.clicked();
     }
@@ -81,7 +82,7 @@ component UpdatePill {
         }
 
         Text {
-            text: "Update";
+            text: Strings.update;
             font-weight: 500;
             color: ta.has-hover ? Theme.accent-hover : Theme.accent;
             vertical-alignment: center;
@@ -162,16 +163,16 @@ component FieldBox inherits VerticalLayout {
 }
 
 export component MainWindow inherits Window {
-    title: "Luna";
+    title: Strings.app-name;
     icon: @image-url("assets/luna-icon.png");
     // Windows: Luna draws the whole frame. macOS: the system frame, with Luna's
     // title bar under a transparent one, so the traffic lights sit on it.
     in property <bool> native-frame;
     no-frame: !root.native-frame;
-    min-width: 720px;
-    min-height: 560px;
+    min-width: 800px;
+    min-height: 708px;
     preferred-width: 880px;
-    preferred-height: 640px;
+    preferred-height: 720px;
     background: Theme.canvas;
     default-font-size: Theme.size-body;
     default-font-family: Theme.font;
@@ -228,6 +229,8 @@ export component MainWindow inherits Window {
     // 6 south-east, 7 south-west.
     callback resize-window(int);
 
+    // macOS matches the system title bar's height.
+    property <length> title-height: root.native-frame ? 32px : 44px;
     property <bool> waiting: (root.phase == Phase.idle || root.phase == Phase.picked) && !root.settings-open;
     // The engraved Moon's square: the Moon takes 72% of it, the dial 84%.
     // Smaller while several folders are listed under it.
@@ -240,425 +243,464 @@ export component MainWindow inherits Window {
     // `moon.rs` into one image behind everything.
     in property <image> backdrop-image;
 
-    Image {
-        width: parent.width;
-        height: parent.height;
-        source: root.backdrop-image;
-        image-fit: fill;
-        accessible-role: none;
+    // Keys that work wherever the focus is: Esc leaves Settings, Enter
+    // creates the report once a folder is picked.
+    forward-focus: keys;
+    // A screen change can take the focused field away with it; the keys
+    // then go to the window again.
+    property <bool> credits-open: SettingsState.show-credits;
+    changed settings-open => {
+        keys.focus();
     }
-
-    // The window takes a click anywhere to choose a folder while Luna waits.
-    if root.waiting: TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.pick-folder();
+    changed credits-open => {
+        keys.focus();
+    }
+    changed phase => {
+        // A run finishing mustn't take the focus from a Settings field.
+        if (!root.settings-open) {
+            keys.focus();
         }
     }
-
-    VerticalLayout {
-        // Title bar: drag to move, double-click to maximise. On macOS it matches
-        // the system title bar's height, so the traffic lights line up with it.
-        Rectangle {
-            height: root.native-frame ? 32px : 44px;
-            title-ta := TouchArea {
-                pointer-event(event) => {
-                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
-                        root.drag-window();
-                    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.settings-open) {
+                // Out of the prompt, then out of Credits, then out of Settings.
+                if (SettingsState.confirm-leave) {
+                    SettingsState.confirm-leave = false;
+                } else if (SettingsState.show-credits) {
+                    SettingsState.show-credits = false;
+                } else {
+                    SettingsState.back();
                 }
-                double-clicked => {
-                    root.toggle-maximized();
-                }
+                return accept;
             }
+            if (event.text == Key.Return && root.phase == Phase.picked && !root.settings-open) {
+                root.start();
+                return accept;
+            }
+            return reject;
+        }
 
-            HorizontalLayout {
-                // macOS draws its window buttons in the top-left corner,
-                // except in full screen, where it hides them.
-                padding-left: root.native-frame && !root.is-fullscreen ? 80px : 16px;
-                padding-right: root.native-frame ? 10px : 0px;
-                spacing: 10px;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.backdrop-image;
+            image-fit: fill;
+            accessible-role: none;
+        }
 
-                // The logo, glowing softly in its own blue.
-                VerticalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: 24px;
-                        height: 24px;
-                        Rectangle {
-                            width: 54px;
-                            height: 54px;
-                            background: @radial-gradient(circle, #79caea8c 0%, #79caea40 30%, #79caea12 55%, #79caea00 72%);
-                        }
+        // The window takes a click anywhere to choose a folder while Luna waits.
+        if root.waiting: TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.pick-folder();
+            }
+        }
 
-                        Image {
-                            source: @image-url("assets/luna-icon.png");
-                            width: 22px;
-                            height: 22px;
-                        }
-                    }
-                }
-
-                Text {
-                    text: "Luna";
-                    font-size: Theme.size-lead;
-                    font-weight: 600;
-                    color: Theme.text;
-                    vertical-alignment: center;
-                }
-
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
-
-                if root.update-pending: VerticalLayout {
-                    alignment: center;
-                    padding-right: 6px;
-                    UpdatePill {
-                        clicked => {
-                            root.show-update();
+        VerticalLayout {
+            // Title bar: drag to move, double-click to maximise. On macOS it matches
+            // the system title bar's height, so the traffic lights line up with it.
+            Rectangle {
+                height: root.title-height;
+                title-ta := TouchArea {
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                            root.drag-window();
                         }
                     }
-                }
-
-                VerticalLayout {
-                    alignment: center;
-                    padding-right: 6px;
-                    IconButton {
-                        icon: @image-url("icons/gear-six.svg");
-                        label: "Settings";
-                        clicked => {
-                            root.open-settings();
-                        }
-                    }
-                }
-
-                if !root.native-frame: WindowButton {
-                    icon: @image-url("icons/minus.svg");
-                    label: "Minimise";
-                    clicked => {
-                        root.minimize();
-                    }
-                }
-
-                if !root.native-frame: WindowButton {
-                    icon: root.is-maximized ? @image-url("icons/copy.svg") : @image-url("icons/square.svg");
-                    label: root.is-maximized ? "Restore" : "Maximise";
-                    clicked => {
+                    double-clicked => {
                         root.toggle-maximized();
                     }
                 }
 
-                if !root.native-frame: WindowButton {
-                    icon: @image-url("icons/x.svg");
-                    label: "Close";
-                    close: true;
-                    clicked => {
-                        root.close-window();
+                HorizontalLayout {
+                    // macOS draws its window buttons in the top-left corner,
+                    // except in full screen, where it hides them.
+                    padding-left: root.native-frame && !root.is-fullscreen ? 80px : 16px;
+                    padding-right: root.native-frame ? 10px : 0px;
+                    spacing: 10px;
+
+                    // The logo, glowing softly in its own blue.
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            Rectangle {
+                                width: 54px;
+                                height: 54px;
+                                background: @radial-gradient(circle, #79caea8c 0%, #79caea40 30%, #79caea12 55%, #79caea00 72%);
+                            }
+
+                            Image {
+                                source: @image-url("assets/luna-icon.png");
+                                width: 22px;
+                                height: 22px;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: Strings.app-name;
+                        font-size: Theme.size-lead;
+                        font-weight: 600;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+
+                    if root.update-pending: VerticalLayout {
+                        alignment: center;
+                        padding-right: 6px;
+                        UpdatePill {
+                            clicked => {
+                                root.show-update();
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        padding-right: 6px;
+                        IconButton {
+                            icon: @image-url("icons/gear-six.svg");
+                            label: Strings.settings;
+                            clicked => {
+                                root.open-settings();
+                            }
+                        }
+                    }
+
+                    if !root.native-frame: WindowButton {
+                        icon: @image-url("icons/minus.svg");
+                        label: Strings.minimise;
+                        clicked => {
+                            root.minimize();
+                        }
+                    }
+
+                    if !root.native-frame: WindowButton {
+                        icon: root.is-maximized ? @image-url("icons/copy.svg") : @image-url("icons/square.svg");
+                        label: root.is-maximized ? Strings.restore : Strings.maximise;
+                        clicked => {
+                            root.toggle-maximized();
+                        }
+                    }
+
+                    if !root.native-frame: WindowButton {
+                        icon: @image-url("icons/x.svg");
+                        label: Strings.close;
+                        close: true;
+                        clicked => {
+                            root.close-window();
+                        }
                     }
                 }
             }
-        }
 
-        // Kept laid out under Settings, so the Moon's place is always known.
-        Rectangle {
-            vertical-stretch: 1;
-            visible: !root.settings-open;
-            VerticalLayout {
-            padding-left: 22px;
-            padding-right: 22px;
-            padding-bottom: 16px;
-
+            // Kept laid out under Settings, so the Moon's place is always known.
             Rectangle {
                 vertical-stretch: 1;
-            }
+                visible: !root.settings-open;
+                VerticalLayout {
+                padding-left: 22px;
+                padding-right: 22px;
+                padding-bottom: 16px;
 
-            // The moon.
-            HorizontalLayout {
-                alignment: center;
-                moon-frame := Rectangle {
-                    width: root.moon-box;
-                    height: root.moon-box;
+                Rectangle {
+                    vertical-stretch: 1;
+                }
 
-                    // A blue ring on the dial while a folder is held over the window.
-                    Rectangle {
-                        width: root.moon-box * 0.86;
-                        height: self.width;
-                        border-radius: self.width / 2;
-                        border-width: 2px;
-                        border-color: root.drag-hover ? Theme.accent : transparent;
-                        animate border-color { duration: 150ms; }
+                // The moon.
+                HorizontalLayout {
+                    alignment: center;
+                    moon-frame := Rectangle {
+                        width: root.moon-box;
+                        height: root.moon-box;
+
+                        // A blue ring on the dial while a folder is held over the window.
+                        Rectangle {
+                            width: root.moon-box * 0.86;
+                            height: self.width;
+                            border-radius: self.width / 2;
+                            border-width: 2px;
+                            border-color: root.drag-hover ? Theme.accent : transparent;
+                            animate border-color { duration: 150ms; }
+                        }
                     }
                 }
-            }
 
-            Rectangle {
-                height: 12px;
-            }
-
-            // What is happening, in one line, and its detail.
-            VerticalLayout {
-                spacing: 8px;
-                vertical-stretch: 0;
-                Text {
-                    text: root.phase == Phase.idle ? (root.drag-hover ? "Release to use this folder" : "Drop a camera folder")
-                        : root.phase == Phase.picked ? (root.several ? root.sources.length + " folders" : root.source-name)
-                        : root.phase == Phase.running ? (root.cancelling ? "Stopping"
-                            : root.indeterminate ? "Looking for clips"
-                            : root.clips-done + " of " + root.clips-total + " clips")
-                        : root.phase == Phase.done ? "Report ready"
-                        : root.phase == Phase.failed ? "Report not written"
-                        : "Cancelled";
-                    font-size: Theme.size-title;
-                    font-weight: 600;
-                    color: Theme.text;
-                    horizontal-alignment: center;
-                    overflow: elide;
+                Rectangle {
+                    height: 12px;
                 }
 
-                if !root.several: Text {
-                    text: root.phase == Phase.idle ? "or click anywhere to choose one"
-                        : root.phase == Phase.picked ? root.source
-                        : root.phase == Phase.running ? (root.has-problems ? root.problems + " need attention" : root.source)
-                        : root.phase == Phase.done ? root.summary
-                        : root.phase == Phase.failed ? root.failure
-                        : "Nothing was written.";
-                    font-size: Theme.size-body;
-                    color: (root.phase == Phase.running && root.has-problems)
-                        || (root.phase == Phase.done && root.has-problems)
-                        || root.phase == Phase.failed ? Theme.problem : Theme.text-faint;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                }
+                // What is happening, in one line, and its detail.
+                VerticalLayout {
+                    spacing: 8px;
+                    vertical-stretch: 0;
+                    Text {
+                        text: root.phase == Phase.idle ? (root.drag-hover ? Strings.drop-release : Strings.drop-folder)
+                            : root.phase == Phase.picked ? (root.several ? Strings.folders(root.sources.length) : root.source-name)
+                            : root.phase == Phase.running ? (root.cancelling ? Strings.stopping
+                                : root.indeterminate ? Strings.looking-for-clips
+                                : Strings.clips-progress(root.clips-done, root.clips-total))
+                            : root.phase == Phase.done ? Strings.report-ready
+                            : root.phase == Phase.failed ? Strings.report-not-written
+                            : Strings.cancelled;
+                        font-size: Theme.size-title;
+                        font-weight: 600;
+                        color: Theme.text;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
 
-                // One row per folder: its name, where it is, and × to take it out.
-                if root.several: HorizontalLayout {
-                    alignment: center;
-                    padding-top: 6px;
-                    // A solid panel, so the list reads apart from the star chart.
-                    Rectangle {
-                        width: 540px;
-                        height: min(root.sources.length, 4) * 36px + 2px;
-                        background: Theme.surface;
-                        border-width: 1px;
-                        border-color: Theme.line-strong;
-                        border-radius: Theme.radius-large;
-                        clip: true;
+                    if !root.several: Text {
+                        text: root.phase == Phase.idle ? Strings.or-click
+                            : root.phase == Phase.picked ? root.source
+                            : root.phase == Phase.running ? (root.has-problems ? Strings.need-attention(root.problems) : root.source)
+                            : root.phase == Phase.done ? root.summary
+                            : root.phase == Phase.failed ? root.failure
+                            : Strings.nothing-written;
+                        font-size: Theme.size-body;
+                        color: (root.phase == Phase.running && root.has-problems)
+                            || (root.phase == Phase.done && root.has-problems)
+                            || root.phase == Phase.failed ? Theme.problem : Theme.text-faint;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
 
-                        list := Flickable {
-                            x: 1px;
-                            y: 1px;
-                            width: parent.width - 2px;
-                            height: parent.height - 2px;
-                            content-height: root.sources.length * 36px;
-                            VerticalLayout {
-                                for row[i] in root.sources: Rectangle {
-                                    height: 36px;
-                                    // A hairline between rows.
-                                    if i > 0: Rectangle {
-                                        y: 0;
-                                        height: 1px;
-                                        background: Theme.line;
-                                    }
-                                    HorizontalLayout {
-                                        padding-left: 14px;
-                                        padding-right: 4px;
-                                        spacing: 12px;
-                                        ClippedText {
-                                            text: row.name;
-                                            width: 160px;
-                                            font-weight: 600;
+                    // One row per folder: its name, where it is, and × to take it out.
+                    if root.several: HorizontalLayout {
+                        alignment: center;
+                        padding-top: 6px;
+                        // A solid panel, so the list reads apart from the star chart.
+                        Rectangle {
+                            width: 540px;
+                            height: min(root.sources.length, 4) * 36px + 2px;
+                            background: Theme.surface;
+                            border-width: 1px;
+                            border-color: Theme.line-strong;
+                            border-radius: Theme.radius-large;
+                            clip: true;
+
+                            list := Flickable {
+                                x: 1px;
+                                y: 1px;
+                                width: parent.width - 2px;
+                                height: parent.height - 2px;
+                                content-height: root.sources.length * 36px;
+                                VerticalLayout {
+                                    for row[i] in root.sources: Rectangle {
+                                        height: 36px;
+                                        // A hairline between rows.
+                                        if i > 0: Rectangle {
+                                            y: 0;
+                                            height: 1px;
+                                            background: Theme.line;
                                         }
+                                        HorizontalLayout {
+                                            padding-left: 14px;
+                                            padding-right: 4px;
+                                            spacing: 12px;
+                                            ClippedText {
+                                                text: row.name;
+                                                width: 160px;
+                                                font-weight: 600;
+                                            }
 
-                                        ClippedText {
-                                            text: row.path;
-                                            horizontal-stretch: 1;
-                                            color: Theme.text-muted;
-                                        }
+                                            ClippedText {
+                                                text: row.path;
+                                                horizontal-stretch: 1;
+                                                color: Theme.text-muted;
+                                            }
 
-                                        VerticalLayout {
-                                            alignment: center;
-                                            IconButton {
-                                                icon: @image-url("icons/x.svg");
-                                                label: "Remove " + row.name;
-                                                tip: "Remove";
-                                                clicked => {
-                                                    root.remove-source(i);
+                                            VerticalLayout {
+                                                alignment: center;
+                                                IconButton {
+                                                    icon: @image-url("icons/x.svg");
+                                                    label: Strings.remove-named(row.name);
+                                                    tip: Strings.remove;
+                                                    clicked => {
+                                                        root.remove-source(i);
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        // Past four rows the list scrolls; the bar says so.
-                        if list.content-height > list.height: Rectangle {
-                            x: parent.width - 5px;
-                            y: 1px + (-list.content-y) * list.height / list.content-height;
-                            width: 3px;
-                            height: list.height * list.height / list.content-height;
-                            border-radius: 1.5px;
-                            background: Theme.text-faint;
+                            // Past four rows the list scrolls; the bar says so.
+                            if list.content-height > list.height: Rectangle {
+                                x: parent.width - 5px;
+                                y: 1px + (-list.content-y) * list.height / list.content-height;
+                                width: 3px;
+                                height: list.height * list.height / list.content-height;
+                                border-radius: 1.5px;
+                                background: Theme.text-faint;
+                            }
+                        }
+                    }
+
+                    if root.source-error != "" && (root.phase == Phase.idle || root.phase == Phase.picked): HorizontalLayout {
+                        alignment: center;
+                        ErrorLine {
+                            max-width: 420px;
+                            text: root.source-error;
                         }
                     }
                 }
 
-                if root.source-error != "" && (root.phase == Phase.idle || root.phase == Phase.picked): HorizontalLayout {
+                Rectangle {
+                    height: 24px;
+                }
+
+                // The next step.
+                HorizontalLayout {
                     alignment: center;
+                    spacing: 12px;
+                    height: 34px;
+
+                    if root.phase == Phase.picked: LunaButton {
+                        text: Strings.create-report;
+                        kind: ButtonKind.primary;
+                        large: true;
+                        clicked => {
+                            root.start();
+                        }
+                    }
+                    if root.phase == Phase.picked: LunaButton {
+                        text: Strings.change-folder;
+                        icon: @image-url("icons/folder-open.svg");
+                        kind: ButtonKind.quiet;
+                        large: true;
+                        clicked => {
+                            root.pick-folder();
+                        }
+                    }
+
+                    if root.phase == Phase.running: LunaButton {
+                        text: root.cancelling ? Strings.stopping : Strings.cancel;
+                        enabled: !root.cancelling;
+                        large: true;
+                        clicked => {
+                            root.cancel();
+                        }
+                    }
+
+                    if root.phase == Phase.done: LunaButton {
+                        text: Strings.open-pdf;
+                        tip: root.pdf-name;
+                        kind: ButtonKind.primary;
+                        large: true;
+                        clicked => {
+                            root.open-pdf();
+                        }
+                    }
+                    if root.phase == Phase.done: LunaButton {
+                        text: Strings.new-report;
+                        icon: @image-url("icons/plus.svg");
+                        large: true;
+                        clicked => {
+                            root.new-report();
+                        }
+                    }
+
+                    if root.phase == Phase.failed || root.phase == Phase.cancelled: LunaButton {
+                        text: Strings.back;
+                        large: true;
+                        clicked => {
+                            root.back();
+                        }
+                    }
+                }
+
+                // What the report will say, edited in place before it's written.
+                if root.phase == Phase.picked: HorizontalLayout {
+                    alignment: center;
+                    padding-top: 26px;
+                    spacing: 10px;
+                    FieldBox {
+                        label: Strings.production;
+                        text: root.header-production;
+                        edited(t) => {
+                            root.header-production-edited(t);
+                        }
+                    }
+
+                    for field[i] in root.header-fields: FieldBox {
+                        label: field.label;
+                        text: field.value;
+                        edited(t) => {
+                            root.header-field-edited(i, t);
+                        }
+                    }
+                }
+
+                // The rest of what was written.
+                if root.phase == Phase.done: HorizontalLayout {
+                    alignment: center;
+                    spacing: 18px;
+                    padding-top: 12px;
+                    TextLink {
+                        text: Strings.open-html;
+                        tip: root.html-name;
+                        clicked => {
+                            root.open-html();
+                        }
+                    }
+
+                    TextLink {
+                        text: Strings.open-csv;
+                        tip: root.csv-name;
+                        clicked => {
+                            root.open-csv();
+                        }
+                    }
+
+                    TextLink {
+                        text: Strings.show-in-folder;
+                        tip: root.folder;
+                        clicked => {
+                            root.show-folder();
+                        }
+                    }
+                }
+
+                if root.phase == Phase.done && root.copy-error != "": HorizontalLayout {
+                    alignment: center;
+                    padding-top: 10px;
                     ErrorLine {
                         max-width: 420px;
-                        text: root.source-error;
-                    }
-                }
-            }
-
-            Rectangle {
-                height: 24px;
-            }
-
-            // The next step.
-            HorizontalLayout {
-                alignment: center;
-                spacing: 12px;
-                height: 34px;
-
-                if root.phase == Phase.picked: LunaButton {
-                    text: "Create report";
-                    kind: ButtonKind.primary;
-                    large: true;
-                    clicked => {
-                        root.start();
-                    }
-                }
-                if root.phase == Phase.picked: LunaButton {
-                    text: "Change folder";
-                    icon: @image-url("icons/folder-open.svg");
-                    kind: ButtonKind.quiet;
-                    large: true;
-                    clicked => {
-                        root.pick-folder();
+                        text: root.copy-error;
                     }
                 }
 
-                if root.phase == Phase.running: LunaButton {
-                    text: root.cancelling ? "Stopping" : "Cancel";
-                    enabled: !root.cancelling;
-                    large: true;
-                    clicked => {
-                        root.cancel();
+                if root.open-error != "": HorizontalLayout {
+                    alignment: center;
+                    padding-top: 10px;
+                    ErrorLine {
+                        max-width: 420px;
+                        text: root.open-error;
                     }
                 }
 
-                if root.phase == Phase.done: LunaButton {
-                    text: "Open PDF";
-                    tip: root.pdf-name;
-                    kind: ButtonKind.primary;
-                    large: true;
-                    clicked => {
-                        root.open-pdf();
-                    }
+                Rectangle {
+                    vertical-stretch: 1;
                 }
-                if root.phase == Phase.done: LunaButton {
-                    text: "New report";
-                    icon: @image-url("icons/plus.svg");
-                    large: true;
-                    clicked => {
-                        root.new-report();
-                    }
                 }
-
-                if root.phase == Phase.failed || root.phase == Phase.cancelled: LunaButton {
-                    text: "Back";
-                    large: true;
-                    clicked => {
-                        root.back();
-                    }
-                }
-            }
-
-            // What the report will say, edited in place before it's written.
-            if root.phase == Phase.picked: HorizontalLayout {
-                alignment: center;
-                padding-top: 26px;
-                spacing: 10px;
-                FieldBox {
-                    label: "Production";
-                    placeholder: "The Long Night";
-                    text: root.header-production;
-                    edited(t) => {
-                        root.header-production-edited(t);
-                    }
-                }
-
-                for field[i] in root.header-fields: FieldBox {
-                    label: field.label;
-                    text: field.value;
-                    edited(t) => {
-                        root.header-field-edited(i, t);
-                    }
-                }
-            }
-
-            // The rest of what was written.
-            if root.phase == Phase.done: HorizontalLayout {
-                alignment: center;
-                spacing: 18px;
-                padding-top: 12px;
-                TextLink {
-                    text: "Open HTML";
-                    tip: root.html-name;
-                    clicked => {
-                        root.open-html();
-                    }
-                }
-
-                TextLink {
-                    text: "Open CSV";
-                    tip: root.csv-name;
-                    clicked => {
-                        root.open-csv();
-                    }
-                }
-
-                TextLink {
-                    text: "Show in folder";
-                    tip: root.folder;
-                    clicked => {
-                        root.show-folder();
-                    }
-                }
-            }
-
-            if root.phase == Phase.done && root.copy-error != "": HorizontalLayout {
-                alignment: center;
-                padding-top: 10px;
-                ErrorLine {
-                    max-width: 420px;
-                    text: root.copy-error;
-                }
-            }
-
-            if root.open-error != "": HorizontalLayout {
-                alignment: center;
-                padding-top: 10px;
-                ErrorLine {
-                    max-width: 420px;
-                    text: root.open-error;
-                }
-            }
-
-            Rectangle {
-                vertical-stretch: 1;
-            }
             }
         }
-    }
 
-    if root.settings-open: SettingsView {
-        y: 44px;
-        width: parent.width;
-        height: parent.height - 44px;
+        if root.settings-open: SettingsView {
+            y: root.title-height;
+            width: parent.width;
+            height: parent.height - root.title-height;
+        }
+
     }
 
     // Edges and corners for resizing, when the window has no system frame.

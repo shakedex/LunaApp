@@ -94,7 +94,7 @@ impl SettingsStore for PlatformSettingsStore {
     fn save(&self, settings: &Settings) -> Result<(), String> {
         self.0
             .save(settings)
-            .map_err(|e| format!("Settings couldn't be saved: {e}"))
+            .map_err(crate::strings::settings_not_saved)
     }
 
     fn set_logo(&self, settings: &mut Settings, file: &Path) -> Result<(), String> {

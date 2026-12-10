@@ -16,6 +16,8 @@ use std::time::Duration;
 use luna_core::run::RunRequest;
 use luna_core::settings::Settings;
 
+use crate::strings;
+
 /// Starts report runs. Implementations must be cheap to call from the UI
 /// thread: all work happens elsewhere and is reported through `events`.
 pub trait RunBackend: Send + Sync {
@@ -174,9 +176,8 @@ impl FakeBackend {
                 problems,
             });
             if self.ending == FakeEnding::Fail && done == total / 2 {
-                return emit(RunEvent::Failed(format!(
-                    "Luna can't write to {}. Check that the drive is connected and has free space.",
-                    settings.output_dir.display()
+                return emit(RunEvent::Failed(strings::cant_write_to(
+                    &settings.output_dir,
                 )));
             }
         }
@@ -189,8 +190,7 @@ impl FakeBackend {
             copy_error: String::new(),
             summary: match problems {
                 0 => String::new(),
-                1 => "1 clip couldn't be decoded".into(),
-                n => format!("{n} clips couldn't be decoded"),
+                n => strings::clips_not_decoded(n),
             },
         }));
     }
@@ -200,8 +200,8 @@ fn report_folder_name(source: &Path) -> String {
     let name = source
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Source".into());
-    format!("{name} report")
+        .unwrap_or_else(|| strings::UNNAMED_SOURCE.into());
+    strings::report_folder(&name)
 }
 
 /// Counts regular files under `dir`, stopping at `limit`.
@@ -288,7 +288,7 @@ mod tests {
         let RunEvent::Finished(outcome) = events.last().unwrap() else {
             panic!("expected Finished, got {events:?}");
         };
-        assert_eq!(outcome.summary, "1 clip couldn't be decoded");
+        assert_eq!(outcome.summary, strings::clips_not_decoded(1));
         assert!(outcome.pdf.starts_with(&outcome.folder));
         assert!(outcome.folder.starts_with("out"));
     }

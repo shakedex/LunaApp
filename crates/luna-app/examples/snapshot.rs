@@ -76,7 +76,7 @@ fn main() {
     }));
     slint::platform::set_platform(Box::new(platform)).unwrap();
 
-    let size = (880, 640);
+    let size = (880, 720);
     let mut moon = MoonRenderer::new();
     let mut sky = BackdropRenderer::new();
     let screens: [(&str, Screen); 10] = [
@@ -214,8 +214,15 @@ fn main() {
     }
 
     // Settings replaces the moon; Credits sits behind a link in it.
-    for (name, credits) in [("7-settings", false), ("8-credits", true)] {
+    // Also the "Save changes?" prompt, and Settings under the macOS title bar.
+    for (name, credits, prompt, mac) in [
+        ("7-settings", false, false, false),
+        ("7b-settings-prompt", false, true, false),
+        ("7c-settings-mac", false, false, true),
+        ("8-credits", true, false, false),
+    ] {
         let m = MainWindow::new().unwrap();
+        m.set_native_frame(mac);
         m.set_header_production("Night Shift".into());
         let spin = 0.0;
         let state = m.global::<SettingsState>();
@@ -232,6 +239,9 @@ fn main() {
         state.set_output_dir(r"C:\Users\dana\Documents\Luna Reports".into());
         state.set_can_save(true);
         state.set_show_credits(credits);
+        state.set_confirm_leave(prompt);
+        state.set_can_shell_menu(true);
+        state.set_shell_menu(true);
         state.set_copy_to_source(true);
         state.set_colour(2);
         state.set_lut_name("Show_LogC4_to_Rec709_v3.cube".into());
@@ -265,6 +275,44 @@ fn main() {
         m.hide().unwrap();
     }
 
+    // Settings with nothing set, every error showing, at the smallest window.
+    {
+        let m = MainWindow::new().unwrap();
+        let state = m.global::<SettingsState>();
+        state.set_app_version("2026.10.0".into());
+        state.set_output_dir(
+            r"\\nas-production-01\shoots\2026\The Long Night\Camera Reports".into(),
+        );
+        state.set_colour(2);
+        state.set_lut_error("Show_LogC4_to_Rec709_v3.cube: line 4 isn't a LUT row".into());
+        state.set_logo_error("logo.png: Use a PNG, JPEG or SVG file.".into());
+        state.set_can_shell_menu(true);
+        state.set_shell_menu_error(
+            "Couldn't add the right-click menu entry: access is denied".into(),
+        );
+        state.set_save_error("Give every custom field a label, or remove it.".into());
+        state.set_fields(ModelRc::new(VecModel::from(vec![
+            CustomField {
+                label: "".into(),
+                value: "Second unit, splinter".into(),
+            };
+            6
+        ])));
+        m.set_settings_open(true);
+        m.show().unwrap();
+        let small = (800, 708);
+        platform
+            .last_window()
+            .set_size(PhysicalSize::new(small.0, small.1));
+        draw(&m, &mut moon, &mut sky, small, 0.0);
+        snap(
+            &platform.last_window(),
+            small,
+            &dir.join("7d-settings-bare-small.ppm"),
+        );
+        m.hide().unwrap();
+    }
+
     // Tooltips: the pointer rests on a control until its tooltip shows.
     type Tip = (&'static str, Screen, (f32, f32));
     let tips: [Tip; 6] = [
@@ -292,14 +340,14 @@ fn main() {
             (TIP_PATH.0, TIP_PATH.1),
         ),
         (
-            "9d-tip-camera-look",
+            "9d-tip-source-drive",
             |m| {
                 let state = m.global::<SettingsState>();
                 state.set_output_dir(r"C:\Users\dana\Documents\Luna Reports".into());
                 state.set_camera_look(true);
                 m.set_settings_open(true);
             },
-            (TIP_CAMERA_LOOK.0, TIP_CAMERA_LOOK.1),
+            (TIP_SOURCE_DRIVE.0, TIP_SOURCE_DRIVE.1),
         ),
         (
             "9e-tip-clipped-destination",
@@ -337,12 +385,12 @@ fn main() {
     }
 }
 
-// Where the pointer rests for each tooltip screen, in the 880 × 640 window.
-const TIP_OPEN_PDF: (f32, f32) = (372.0, 513.0);
-const TIP_PATH: (f32, f32) = (500.0, 408.0);
-const TIP_CAMERA_LOOK: (f32, f32) = (190.0, 401.0);
-const TIP_DESTINATION: (f32, f32) = (230.0, 442.0);
-const TIP_NONE: (f32, f32) = (256.0, 360.0);
+// Where the pointer rests for each tooltip screen, in the 880 × 720 window.
+const TIP_OPEN_PDF: (f32, f32) = (372.0, 553.0);
+const TIP_PATH: (f32, f32) = (690.0, 447.0);
+const TIP_SOURCE_DRIVE: (f32, f32) = (560.0, 448.0);
+const TIP_DESTINATION: (f32, f32) = (640.0, 410.0);
+const TIP_NONE: (f32, f32) = (676.0, 316.0);
 
 /// The sky and the Moon as the app would draw them for this window's state,
 /// once it's laid out. The sky turns with the Moon, much more slowly.
