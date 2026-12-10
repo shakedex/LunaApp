@@ -160,18 +160,7 @@ fn file_name(p: &Path) -> String {
         .unwrap_or_else(|| p.display().to_string())
 }
 
-/// Formats a count with thousands separators: 12345 → "12,345".
-pub fn count(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
+pub use luna_core::run::count;
 
 #[cfg(test)]
 mod tests {
@@ -195,14 +184,6 @@ mod tests {
         f.pick_source(Ok("A001".into()));
         let (run, _) = f.start().unwrap();
         (f, run)
-    }
-
-    #[test]
-    fn counts_get_thousands_separators() {
-        assert_eq!(count(0), "0");
-        assert_eq!(count(999), "999");
-        assert_eq!(count(1000), "1,000");
-        assert_eq!(count(1234567), "1,234,567");
     }
 
     #[test]

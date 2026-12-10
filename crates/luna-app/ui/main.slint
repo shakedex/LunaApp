@@ -144,7 +144,6 @@ component FieldBox inherits VerticalLayout {
     callback edited(string);
 
     spacing: 4px;
-    width: 150px;
 
     ClippedText {
         text: root.label;
@@ -170,7 +169,7 @@ export component MainWindow inherits Window {
     in property <bool> native-frame;
     no-frame: !root.native-frame;
     min-width: 800px;
-    min-height: 708px;
+    min-height: 560px;
     preferred-width: 880px;
     preferred-height: 720px;
     background: Theme.canvas;
@@ -235,7 +234,31 @@ export component MainWindow inherits Window {
     // The engraved Moon's square: the Moon takes 72% of it, the dial 84%.
     // Smaller while several folders are listed under it.
     property <bool> several: root.phase == Phase.picked && root.sources.length > 1;
-    out property <length> moon-box: root.several ? 200px : 300px;
+    // The report fields under Create report: Production, then the custom
+    // fields, as many to a row as the window is wide.
+    property <int> field-count: 1 + root.header-fields.length;
+    // The window's size, kept by `changed`: read straight from `width` and
+    // `height`, the rows and the Moon would feed the layout that sets them.
+    property <length> window-width: 880px;
+    property <length> window-height: 720px;
+    changed width => {
+        root.window-width = root.width;
+    }
+    changed height => {
+        root.window-height = root.height;
+    }
+    property <int> fields-per-row: max(1, Math.floor((root.window-width - 44px + root.field-gap) / (root.field-width + root.field-gap)));
+    property <int> field-rows: Math.ceil(root.field-count / root.fields-per-row);
+    property <length> field-width: 150px;
+    property <length> field-gap: 10px;
+    property <length> field-row-height: 57px;
+    // What the picked screen puts under the Moon besides the fields' rows,
+    // and what every screen does; the Moon gives way to it on a short window.
+    property <length> under-moon: root.phase != Phase.picked ? 60px
+        : 26px + root.field-rows * root.field-row-height + (root.field-rows - 1) * root.field-gap
+            + (root.several ? min(root.sources.length, 4) * 36px : 0px);
+    property <length> moon-room: root.window-height - root.title-height - 170px - root.under-moon;
+    out property <length> moon-box: max(140px, min(root.several ? 200px : 300px, root.moon-room));
     // Where the Moon's centre is, for the sky drawn behind it.
     out property <length> moon-x: moon-frame.absolute-position.x + moon-frame.width / 2;
     out property <length> moon-y: moon-frame.absolute-position.y + moon-frame.height / 2;
@@ -564,6 +587,15 @@ export component MainWindow inherits Window {
                     spacing: 12px;
                     height: 34px;
 
+                    // The visible way in; a drop or a click anywhere does the same.
+                    if root.phase == Phase.idle: LunaButton {
+                        text: Strings.choose-folder;
+                        icon: @image-url("icons/folder-open.svg");
+                        large: true;
+                        clicked => {
+                            root.pick-folder();
+                        }
+                    }
                     if root.phase == Phase.picked: LunaButton {
                         text: Strings.create-report;
                         kind: ButtonKind.primary;
@@ -619,23 +651,26 @@ export component MainWindow inherits Window {
                 }
 
                 // What the report will say, edited in place before it's written.
-                if root.phase == Phase.picked: HorizontalLayout {
-                    alignment: center;
+                // Rows of fields, each row centred.
+                if root.phase == Phase.picked: VerticalLayout {
                     padding-top: 26px;
-                    spacing: 10px;
-                    FieldBox {
-                        label: Strings.production;
-                        text: root.header-production;
-                        edited(t) => {
-                            root.header-production-edited(t);
-                        }
-                    }
-
-                    for field[i] in root.header-fields: FieldBox {
-                        label: field.label;
-                        text: field.value;
-                        edited(t) => {
-                            root.header-field-edited(i, t);
+                    spacing: root.field-gap;
+                    for row in root.field-rows: HorizontalLayout {
+                        alignment: center;
+                        spacing: root.field-gap;
+                        for column in min(root.fields-per-row, root.field-count - row * root.fields-per-row): FieldBox {
+                            // 0 is Production; the custom fields follow it.
+                            property <int> index: row * root.fields-per-row + column;
+                            width: root.field-width;
+                            label: self.index == 0 ? Strings.production : root.header-fields[self.index - 1].label;
+                            text: self.index == 0 ? root.header-production : root.header-fields[self.index - 1].value;
+                            edited(t) => {
+                                if (self.index == 0) {
+                                    root.header-production-edited(t);
+                                } else {
+                                    root.header-field-edited(self.index - 1, t);
+                                }
+                            }
                         }
                     }
                 }

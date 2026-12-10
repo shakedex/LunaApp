@@ -760,15 +760,36 @@ pub fn summary(report: &Report) -> String {
     match (t.clips, t.clips_with_problems) {
         (0, _) => "No camera clips in this folder".into(),
         (1, 0) => "1 clip, no problems".into(),
-        (n, 0) => format!("{n} clips, no problems"),
+        (n, 0) => format!("{} clips, no problems", count(n)),
         (1, _) => "The clip needs attention".into(),
-        (n, p) => format!("{p} of {n} clips need attention"),
+        (n, p) => format!("{} of {} clips need attention", count(p), count(n)),
     }
+}
+
+/// A count with thousands separators: 12345 → "12,345".
+pub fn count(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_get_thousands_separators() {
+        assert_eq!(count(0), "0");
+        assert_eq!(count(999), "999");
+        assert_eq!(count(1000), "1,000");
+        assert_eq!(count(1234567), "1,234,567");
+    }
 
     #[test]
     fn run_stops_when_the_lut_is_missing() {

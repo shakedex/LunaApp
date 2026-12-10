@@ -1289,23 +1289,50 @@ fn sync_fields(model: &VecModel<CustomField>, custom: &[(String, String)]) {
     }
 }
 
+/// Where a credited component ships.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ships {
+    Everywhere,
+    Windows,
+    Mac,
+}
+
+/// Every component `NOTICE` names, and the crates the window is built on.
+const CREDITS: [(&str, &str, Ships); 14] = [
+    ("Slint", "Royalty-free 2.0", Ships::Everywhere),
+    ("Typst", "Apache-2.0", Ships::Everywhere),
+    ("askama", "MIT or Apache-2.0", Ships::Everywhere),
+    ("oxideav-jpegxs", "MIT", Ships::Everywhere),
+    ("rfd", "MIT", Ships::Everywhere),
+    ("open", "MIT", Ships::Everywhere),
+    (
+        "Blackmagic RAW SDK",
+        "Blackmagic RAW SDK licence",
+        Ships::Everywhere,
+    ),
+    ("RED R3D SDK", "R3D SDK licence", Ships::Everywhere),
+    ("FFmpeg", "LGPL", Ships::Windows),
+    ("WinSparkle", "MIT", Ships::Windows),
+    ("Sparkle", "MIT", Ships::Mac),
+    ("IBM Plex Sans", "OFL-1.1", Ships::Everywhere),
+    ("Phosphor Icons", "MIT", Ships::Everywhere),
+    ("NASA SVS CGI Moon Kit", "NASA media", Ships::Everywhere),
+];
+
 fn credits() -> Vec<Component> {
-    [
-        ("Slint", "Royalty-free 2.0"),
-        ("Typst", "Apache-2.0"),
-        ("askama", "MIT or Apache-2.0"),
-        ("rfd", "MIT"),
-        ("open", "MIT"),
-        ("IBM Plex Sans", "OFL-1.1"),
-        ("Phosphor Icons", "MIT"),
-        ("NASA SVS CGI Moon Kit", "NASA media"),
-    ]
-    .into_iter()
-    .map(|(name, licence)| Component {
-        name: name.into(),
-        licence: licence.into(),
-    })
-    .collect()
+    CREDITS
+        .into_iter()
+        .filter(|(_, _, ships)| match ships {
+            Ships::Everywhere => true,
+            Ships::Windows => cfg!(windows),
+            Ships::Mac => cfg!(target_os = "macos"),
+        })
+        .map(|(name, licence, _)| (name, licence))
+        .map(|(name, licence)| Component {
+            name: name.into(),
+            licence: licence.into(),
+        })
+        .collect()
 }
 
 fn apply_view(main: &MainWindow, v: &MainView) {
@@ -1367,6 +1394,41 @@ fn file_name(p: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `NOTICE` is the record of what ships; Credits names the same things.
+    #[test]
+    fn credits_name_what_notice_names() {
+        let notice = include_str!("../../../NOTICE");
+        // The crates the window itself is built on aren't in NOTICE.
+        let window_only = ["rfd", "open"];
+        for (name, _, _) in CREDITS {
+            let name = name.trim_start_matches("NASA SVS ");
+            assert!(
+                window_only.contains(&name) || notice.contains(name),
+                "{name} is credited but NOTICE doesn't name it"
+            );
+        }
+        for shipped in [
+            "Slint",
+            "Typst",
+            "askama",
+            "oxideav-jpegxs",
+            "Blackmagic RAW SDK",
+            "RED R3D SDK",
+            "WinSparkle",
+            "Sparkle",
+            "FFmpeg",
+            "IBM Plex Sans",
+            "Phosphor Icons",
+            "CGI Moon Kit",
+        ] {
+            assert!(notice.contains(shipped), "NOTICE no longer names {shipped}");
+            assert!(
+                CREDITS.iter().any(|(name, _, _)| name.contains(shipped)),
+                "{shipped} is in NOTICE but not in Credits"
+            );
+        }
+    }
 
     #[test]
     fn show_logs_creates_the_folder() {

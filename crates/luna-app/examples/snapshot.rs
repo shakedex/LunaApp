@@ -68,6 +68,18 @@ fn snap(window: &Rc<MinimalSoftwareWindow>, size: (u32, u32), path: &Path) {
     eprintln!("wrote {}", path.display());
 }
 
+/// Renders once and throws the frame away, so the layout is settled (rows of
+/// fields are made at the first render) before the Moon's place is read.
+fn settle(window: &Rc<MinimalSoftwareWindow>, size: (u32, u32)) {
+    slint::platform::update_timers_and_animations();
+    window.request_redraw();
+    let (w, h) = (size.0 as usize, size.1 as usize);
+    let mut buf = vec![PremultipliedRgbaColor::default(); w * h];
+    window.draw_if_needed(|r| {
+        r.render(&mut buf, w);
+    });
+}
+
 fn main() {
     let dir = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -166,7 +178,51 @@ fn main() {
         platform
             .last_window()
             .set_size(PhysicalSize::new(size.0, size.1));
+        settle(&platform.last_window(), size);
         draw(&m, &mut moon, &mut sky, size, spin);
+        snap(
+            &platform.last_window(),
+            size,
+            &dir.join(format!("{name}.ppm")),
+        );
+        m.hide().unwrap();
+    }
+
+    // Six custom fields wrap onto a second row; and the same screen, then one
+    // row of fields, in a short window, where the Moon gives way.
+    for (name, fields, size) in [
+        ("2d-picked-fields-wrap", 6, (880, 720)),
+        ("2e-picked-fields-wrap-short", 6, (800, 600)),
+        ("2f-picked-short", 2, (800, 600)),
+    ] {
+        let m = MainWindow::new().unwrap();
+        m.set_phase(Phase::Picked);
+        m.set_source("D:\\SHOOT_DAY_12\\CAMERA".into());
+        m.set_source_name("SHOOT_DAY_12".into());
+        m.set_header_production("Night Shift".into());
+        let all = [
+            ("Shoot day", "12"),
+            ("Unit", "Main"),
+            ("DIT", "Dana Levi"),
+            ("Location", "Stage 4, Herzliya Studios"),
+            ("Camera operator", "Noa Bar"),
+            ("Data manager", "Omer Katz"),
+        ];
+        m.set_header_fields(ModelRc::new(VecModel::from(
+            all[..fields]
+                .iter()
+                .map(|(label, value)| CustomField {
+                    label: (*label).into(),
+                    value: (*value).into(),
+                })
+                .collect::<Vec<_>>(),
+        )));
+        m.show().unwrap();
+        platform
+            .last_window()
+            .set_size(PhysicalSize::new(size.0, size.1));
+        settle(&platform.last_window(), size);
+        draw(&m, &mut moon, &mut sky, size, 0.0);
         snap(
             &platform.last_window(),
             size,
@@ -204,6 +260,7 @@ fn main() {
         platform
             .last_window()
             .set_size(PhysicalSize::new(size.0, size.1));
+        settle(&platform.last_window(), size);
         draw(&m, &mut moon, &mut sky, size, spin);
         snap(
             &platform.last_window(),
@@ -215,11 +272,12 @@ fn main() {
 
     // Settings replaces the moon; Credits sits behind a link in it.
     // Also the "Save changes?" prompt, and Settings under the macOS title bar.
-    for (name, credits, prompt, mac) in [
-        ("7-settings", false, false, false),
-        ("7b-settings-prompt", false, true, false),
-        ("7c-settings-mac", false, false, true),
-        ("8-credits", true, false, false),
+    for (name, credits, prompt, mac, size) in [
+        ("7-settings", false, false, false, size),
+        ("7b-settings-prompt", false, true, false, size),
+        ("7c-settings-mac", false, false, true, size),
+        ("7e-settings-short", false, false, false, (800, 560)),
+        ("8-credits", true, false, false, size),
     ] {
         let m = MainWindow::new().unwrap();
         m.set_native_frame(mac);
@@ -266,6 +324,7 @@ fn main() {
         platform
             .last_window()
             .set_size(PhysicalSize::new(size.0, size.1));
+        settle(&platform.last_window(), size);
         draw(&m, &mut moon, &mut sky, size, spin);
         snap(
             &platform.last_window(),
@@ -300,10 +359,11 @@ fn main() {
         ])));
         m.set_settings_open(true);
         m.show().unwrap();
-        let small = (800, 708);
+        let small = (800, 560);
         platform
             .last_window()
             .set_size(PhysicalSize::new(small.0, small.1));
+        settle(&platform.last_window(), small);
         draw(&m, &mut moon, &mut sky, small, 0.0);
         snap(
             &platform.last_window(),
@@ -373,6 +433,7 @@ fn main() {
         m.show().unwrap();
         let window = platform.last_window();
         window.set_size(PhysicalSize::new(size.0, size.1));
+        settle(&platform.last_window(), size);
         draw(&m, &mut moon, &mut sky, size, 0.0);
         snap(&window, size, &dir.join(format!("{name}-before.ppm")));
         window.dispatch_event(WindowEvent::PointerMoved {

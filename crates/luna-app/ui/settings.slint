@@ -120,8 +120,9 @@ component TextRow inherits Row {
 
 // The line between two groups in a card, with room around it.
 component GroupRule inherits VerticalLayout {
-    padding-top: 6px;
-    padding-bottom: 6px;
+    in property <bool> tight;
+    padding-top: root.tight ? 3px : 6px;
+    padding-bottom: root.tight ? 3px : 6px;
     Rule { }
 }
 
@@ -230,13 +231,18 @@ component CreditsList inherits Card {
 
 export component SettingsView inherits Rectangle {
     background: Theme.canvas;
+    // A short window: the same page with less air between its rows, so it
+    // still fits without scrolling.
+    property <bool> tight: root.height < 640px;
+    property <length> card-padding: root.tight ? 14px : 22px;
+    property <length> row-gap: root.tight ? 5px : 10px;
 
     VerticalLayout {
         // Back to the moon, or from Credits back to Settings.
         HorizontalLayout {
             padding-left: 14px;
             padding-right: 22px;
-            padding-bottom: 10px;
+            padding-bottom: root.tight ? 4px : 10px;
             spacing: 6px;
             VerticalLayout {
                 alignment: center;
@@ -282,8 +288,8 @@ export component SettingsView inherits Rectangle {
                 horizontal-stretch: 1;
                 preferred-width: 360px;
                 VerticalLayout {
-                    padding: 22px;
-                    spacing: 10px;
+                    padding: root.card-padding;
+                    spacing: root.row-gap;
                     CardTitle {
                         text: Strings.header;
                     }
@@ -497,8 +503,8 @@ export component SettingsView inherits Rectangle {
                     VerticalLayout {
                         width: side-scroll.visible-width;
                         alignment: start;
-                        padding: 22px;
-                        spacing: 10px;
+                        padding: root.card-padding;
+                        spacing: root.row-gap;
 
                         CardTitle {
                             text: Strings.report;
@@ -530,7 +536,9 @@ export component SettingsView inherits Rectangle {
                             }
                         }
 
-                        GroupRule { }
+                        GroupRule {
+                            tight: root.tight;
+                        }
 
                         CardTitle {
                             text: Strings.colour;
@@ -693,7 +701,9 @@ export component SettingsView inherits Rectangle {
                             }
                         }
 
-                        GroupRule { }
+                        GroupRule {
+                            tight: root.tight;
+                        }
 
                         CardTitle {
                             text: Strings.save;
@@ -724,7 +734,9 @@ export component SettingsView inherits Rectangle {
                             }
                         }
 
-                        if SettingsState.can-shell-menu: GroupRule { }
+                        if SettingsState.can-shell-menu: GroupRule {
+                            tight: root.tight;
+                        }
 
                         if SettingsState.can-shell-menu: CardTitle {
                             text: Strings.right-click-menu;
@@ -747,7 +759,7 @@ export component SettingsView inherits Rectangle {
         }
 
         if !SettingsState.show-credits: HorizontalLayout {
-            padding: 14px;
+            padding: root.tight ? 8px : 14px;
             padding-left: 22px;
             padding-right: 22px;
             spacing: 10px;

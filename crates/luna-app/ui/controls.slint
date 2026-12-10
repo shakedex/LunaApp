@@ -306,7 +306,7 @@ export component TextField {
         text <=> root.text;
         color: Theme.text;
         font-size: Theme.size-body;
-        selection-background-color: #e9a64059;
+        selection-background-color: Theme.accent.with-alpha(0.35);
         selection-foreground-color: Theme.text;
         edited => {
             root.edited(self.text);
