@@ -24,7 +24,7 @@ export component TipBox inherits Rectangle {
     border-width: 1px;
     border-color: Theme.line-strong;
     drop-shadow-blur: 8px;
-    drop-shadow-color: #00000066;
+    drop-shadow-color: Theme.shadow-soft;
 
     HorizontalLayout {
         padding-left: 8px;
@@ -128,7 +128,7 @@ export component LunaButton {
         }
         label := Text {
             text: root.text;
-            font-size: root.large ? 13px : 12px;
+            font-size: root.large ? Theme.size-button : Theme.size-body;
             font-weight: 600;
             vertical-alignment: center;
             color: root.ink;
@@ -306,7 +306,7 @@ export component TextField {
         text <=> root.text;
         color: Theme.text;
         font-size: Theme.size-body;
-        selection-background-color: Theme.accent.with-alpha(0.35);
+        selection-background-color: Theme.selection;
         selection-foreground-color: Theme.text;
         edited => {
             root.edited(self.text);
@@ -350,7 +350,7 @@ export component Segmented {
             }
             Text {
                 text: option;
-                font-size: 12px;
+                font-size: Theme.size-body;
                 font-weight: parent.selected ? 600 : 400;
                 color: parent.selected ? Theme.text : Theme.text-muted;
             }
@@ -370,55 +370,6 @@ export component Segmented {
     }
 }
 
-// Section heading for the Settings window.
-export component SectionHeading {
-    in property <string> title;
-    in property <string> note;
-
-    VerticalLayout {
-        spacing: 4px;
-        Text {
-            text: root.title;
-            font-size: Theme.size-lead;
-            font-weight: 600;
-            color: Theme.text;
-        }
-
-        if root.note != "": Text {
-            text: root.note;
-            font-size: 12px;
-            color: Theme.text-muted;
-            wrap: word-wrap;
-        }
-    }
-}
-
-// A labelled text field (label above).
-export component Field {
-    in property <string> label;
-    in-out property <string> text;
-    in property <string> placeholder;
-    callback edited(string);
-
-    VerticalLayout {
-        spacing: 6px;
-        Text {
-            text: root.label;
-            font-size: 12px;
-            color: Theme.text-muted;
-        }
-
-        TextField {
-            label: root.label;
-            text <=> root.text;
-            placeholder: root.placeholder;
-            edited(t) => {
-                root.edited(t);
-            }
-        }
-    }
-}
-
 // An inline error line.
 export component ErrorLine {
     in property <string> text;
@@ -431,7 +382,7 @@ export component ErrorLine {
             Rectangle {
                 width: 6px;
                 height: 6px;
-                border-radius: 3px;
+                border-radius: self.width / 2;
                 background: Theme.problem;
             }
         }
@@ -439,7 +390,7 @@ export component ErrorLine {
         Text {
             text: root.text;
             color: Theme.problem;
-            font-size: 12px;
+            font-size: Theme.size-body;
             wrap: word-wrap;
             horizontal-stretch: 1;
         }
@@ -469,7 +420,7 @@ export component Checkbox {
             Rectangle {
                 width: 16px;
                 height: 16px;
-                border-radius: 3px;
+                border-radius: Theme.radius-small;
                 background: root.checked ? (ta.has-hover ? Theme.accent-hover : Theme.accent) : Theme.field;
                 border-width: root.checked ? 0px : 1px;
                 border-color: ta.has-hover ? Theme.text-faint : Theme.line-strong;

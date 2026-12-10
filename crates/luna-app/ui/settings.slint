@@ -319,7 +319,7 @@ export component SettingsView inherits Rectangle {
                                 height: 52px;
                                 border-radius: Theme.radius;
                                 // Logos are mostly drawn for white paper; preview them on light.
-                                background: SettingsState.has-logo ? #f3f4f6 : Theme.field;
+                                background: SettingsState.has-logo ? Theme.paper : Theme.field;
                                 border-width: 1px;
                                 border-color: Theme.line-strong;
                                 if SettingsState.has-logo: Image {
@@ -607,12 +607,12 @@ export component SettingsView inherits Rectangle {
                                     border-width: 1px;
                                     border-color: Theme.line-strong;
                                     drop-shadow-blur: 12px;
-                                    drop-shadow-color: #00000080;
+                                    drop-shadow-color: Theme.shadow;
                                     VerticalLayout {
                                         padding: 4px;
                                         spacing: 2px;
                                         for name[i] in SettingsState.recent-luts: Rectangle {
-                                            height: 30px;
+                                            height: Theme.menu-row;
                                             border-radius: Theme.radius - 2px;
                                             background: recent-ta.has-hover ? Theme.raised-hover : transparent;
                                             accessible-role: button;
@@ -653,7 +653,7 @@ export component SettingsView inherits Rectangle {
                                             background: Theme.line;
                                         }
                                         Rectangle {
-                                            height: 30px;
+                                            height: Theme.menu-row;
                                             border-radius: Theme.radius - 2px;
                                             background: choose-ta.has-hover ? Theme.raised-hover : transparent;
                                             accessible-role: button;
@@ -829,7 +829,7 @@ export component SettingsView inherits Rectangle {
 
     // Asked before unsaved edits are left behind.
     if SettingsState.confirm-leave: Rectangle {
-        background: #000000a6;
+        background: Theme.scrim;
         TouchArea { }
 
         VerticalLayout {
@@ -842,7 +842,7 @@ export component SettingsView inherits Rectangle {
                     border-width: 1px;
                     border-color: Theme.line-strong;
                     drop-shadow-blur: 24px;
-                    drop-shadow-color: #00000080;
+                    drop-shadow-color: Theme.shadow;
                     accessible-role: groupbox;
                     accessible-label: Strings.save-changes;
                     VerticalLayout {

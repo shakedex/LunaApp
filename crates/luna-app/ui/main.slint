@@ -112,14 +112,14 @@ component WindowButton {
     width: 46px;
 
     Rectangle {
-        background: !ta.has-hover ? transparent : root.close ? (ta.pressed ? #a3261a : #c42b1c) : (ta.pressed ? Theme.raised-hover : Theme.raised);
+        background: !ta.has-hover ? transparent : root.close ? (ta.pressed ? Theme.close-pressed : Theme.close) : (ta.pressed ? Theme.raised-hover : Theme.raised);
     }
 
     Icon {
         source: root.icon;
         width: 14px;
         height: 14px;
-        tint: ta.has-hover && root.close ? #ffffff : Theme.text-muted;
+        tint: ta.has-hover && root.close ? Theme.on-close : Theme.text-muted;
     }
 
     ta := TouchArea {
@@ -234,6 +234,8 @@ export component MainWindow inherits Window {
     // The engraved Moon's square: the Moon takes 72% of it, the dial 84%.
     // Smaller while several folders are listed under it.
     property <bool> several: root.phase == Phase.picked && root.sources.length > 1;
+    // The folder list shows this many rows, then scrolls.
+    property <int> list-rows: 4;
     // The report fields under Create report: Production, then the custom
     // fields, as many to a row as the window is wide.
     property <int> field-count: 1 + root.header-fields.length;
@@ -256,7 +258,7 @@ export component MainWindow inherits Window {
     // and what every screen does; the Moon gives way to it on a short window.
     property <length> under-moon: root.phase != Phase.picked ? 60px
         : 26px + root.field-rows * root.field-row-height + (root.field-rows - 1) * root.field-gap
-            + (root.several ? min(root.sources.length, 4) * 36px : 0px);
+            + (root.several ? min(root.sources.length, root.list-rows) * Theme.list-row : 0px);
     property <length> moon-room: root.window-height - root.title-height - 170px - root.under-moon;
     out property <length> moon-box: max(140px, min(root.several ? 200px : 300px, root.moon-room));
     // Where the Moon's centre is, for the sky drawn behind it.
@@ -352,7 +354,7 @@ export component MainWindow inherits Window {
                             Rectangle {
                                 width: 54px;
                                 height: 54px;
-                                background: @radial-gradient(circle, #79caea8c 0%, #79caea40 30%, #79caea12 55%, #79caea00 72%);
+                                background: @radial-gradient(circle, Theme.accent.with-alpha(140 / 255) 0%, Theme.accent.with-alpha(64 / 255) 30%, Theme.accent.with-alpha(18 / 255) 55%, Theme.accent.with-alpha(0) 72%);
                             }
 
                             Image {
@@ -502,7 +504,7 @@ export component MainWindow inherits Window {
                         // A solid panel, so the list reads apart from the star chart.
                         Rectangle {
                             width: 540px;
-                            height: min(root.sources.length, 4) * 36px + 2px;
+                            height: min(root.sources.length, root.list-rows) * Theme.list-row + 2px;
                             background: Theme.surface;
                             border-width: 1px;
                             border-color: Theme.line-strong;
@@ -514,10 +516,10 @@ export component MainWindow inherits Window {
                                 y: 1px;
                                 width: parent.width - 2px;
                                 height: parent.height - 2px;
-                                content-height: root.sources.length * 36px;
+                                content-height: root.sources.length * Theme.list-row;
                                 VerticalLayout {
                                     for row[i] in root.sources: Rectangle {
-                                        height: 36px;
+                                        height: Theme.list-row;
                                         // A hairline between rows.
                                         if i > 0: Rectangle {
                                             y: 0;
@@ -562,7 +564,7 @@ export component MainWindow inherits Window {
                                 y: 1px + (-list.content-y) * list.height / list.content-height;
                                 width: 3px;
                                 height: list.height * list.height / list.content-height;
-                                border-radius: 1.5px;
+                                border-radius: self.width / 2;
                                 background: Theme.text-faint;
                             }
                         }
@@ -571,7 +573,7 @@ export component MainWindow inherits Window {
                     if root.source-error != "" && (root.phase == Phase.idle || root.phase == Phase.picked): HorizontalLayout {
                         alignment: center;
                         ErrorLine {
-                            max-width: 420px;
+                            max-width: Theme.message-width;
                             text: root.source-error;
                         }
                     }
@@ -709,7 +711,7 @@ export component MainWindow inherits Window {
                     alignment: center;
                     padding-top: 10px;
                     ErrorLine {
-                        max-width: 420px;
+                        max-width: Theme.message-width;
                         text: root.copy-error;
                     }
                 }
@@ -718,7 +720,7 @@ export component MainWindow inherits Window {
                     alignment: center;
                     padding-top: 10px;
                     ErrorLine {
-                        max-width: 420px;
+                        max-width: Theme.message-width;
                         text: root.open-error;
                     }
                 }

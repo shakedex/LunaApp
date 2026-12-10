@@ -55,6 +55,7 @@ pub fn run(
     select_backend()?;
 
     let main = MainWindow::new()?;
+    read_edge_colours(&main);
     // Read when the window is created, at `show`.
     main.set_native_frame(cfg!(target_os = "macos"));
     let settings = store.load();
@@ -204,13 +205,28 @@ fn frame(
 }
 
 #[cfg(windows)]
+thread_local! {
+    /// The window edge's colours, focused then not, read from the theme
+    /// before the window is created.
+    static EDGE: Cell<[slint::Color; 2]> = const { Cell::new([slint::Color::from_rgb_u8(0, 0, 0); 2]) };
+}
+
+/// Takes the edge's colours from the theme: its accent, and a quiet line.
+fn read_edge_colours(main: &MainWindow) {
+    #[cfg(windows)]
+    {
+        let theme = main.global::<Theme>();
+        EDGE.set([theme.get_accent(), theme.get_line_strong()]);
+    }
+    #[cfg(not(windows))]
+    let _ = main;
+}
+
+#[cfg(windows)]
 fn edge_colour(focused: bool) -> slint::winit_030::winit::platform::windows::Color {
     use slint::winit_030::winit::platform::windows::Color;
-    if focused {
-        Color::from_rgb(0x79, 0xca, 0xea)
-    } else {
-        Color::from_rgb(0x2b, 0x33, 0x41)
-    }
+    let colour = EDGE.get()[usize::from(!focused)];
+    Color::from_rgb(colour.red(), colour.green(), colour.blue())
 }
 
 /// The window's edge: Luna blue while it has focus, quieter when it hasn't.
