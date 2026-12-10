@@ -10,7 +10,8 @@ use luna_worker::pool::{JobOutcome, PoolConfig, PoolError, run_pool};
 use luna_worker::{ClipJob, ClipResult, ColourJob};
 
 use crate::assemble::{
-    OutputFiles, clip_fields, copy_drives, output_folder, thumbnails, write_outputs,
+    DRIVE_FOLDER, OutputFiles, REPORT_NAME, clip_fields, copy_drives, output_folder, thumbnails,
+    write_outputs,
 };
 use crate::identity::resolve_identity;
 use crate::scan::{Scan, outermost, scan_roots};
@@ -21,6 +22,11 @@ use crate::settings::{Settings, ThumbnailColour};
 pub const STRIP: u32 = 3;
 /// Thumbnail width in pixels.
 pub const THUMB_WIDTH: u32 = 640;
+
+/// The fewest and the most worker processes a run starts.
+const WORKERS: std::ops::RangeInclusive<usize> = 2..=6;
+/// How long one clip may take before its worker is stopped.
+const CLIP_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// How to start worker processes.
 #[derive(Debug, Clone)]
@@ -39,8 +45,8 @@ impl WorkerSpec {
         Ok(WorkerSpec {
             exe: std::env::current_exe()?,
             args: vec!["--worker".into()],
-            workers: (cores / 4).clamp(2, 6),
-            timeout: Duration::from_secs(300),
+            workers: (cores / 4).clamp(*WORKERS.start(), *WORKERS.end()),
+            timeout: CLIP_TIMEOUT,
         })
     }
 }
@@ -344,7 +350,7 @@ fn run_inner(
         .folder
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Luna Report".into());
+        .unwrap_or_else(|| REPORT_NAME.into());
     let (copies, copy_errors) = if settings.copy_to_source {
         copy_to_drives(&files.folder, &roots, &stem, &pdf, &html, &csv)
     } else {
@@ -387,7 +393,7 @@ fn copy_to_drives(
     let report = dunce::canonicalize(report).unwrap_or_else(|_| report.to_path_buf());
     let (mut copies, mut errors) = (Vec::new(), Vec::new());
     for drive in copy_drives(&report, roots) {
-        let target = output_folder(&drive.join("Luna"), "", Some(stem), "");
+        let target = output_folder(&drive.join(DRIVE_FOLDER), "", Some(stem), "");
         match write_outputs(&target, pdf, html, csv) {
             Ok(files) => copies.push(files.folder),
             Err(e) => errors.push(format!(
@@ -748,13 +754,20 @@ fn header(settings: &Settings) -> Header {
     }
 }
 
+/// The Done screen's line for a run of `clips` clips with nothing wrong.
+pub fn no_problems(clips: usize) -> String {
+    match clips {
+        1 => "1 clip, no problems".into(),
+        n => format!("{} clips, no problems", count(n)),
+    }
+}
+
 /// One line for the Done screen.
 pub fn summary(report: &Report) -> String {
     let t = report.totals();
     match (t.clips, t.clips_with_problems) {
-        (0, _) => "No camera clips in this folder".into(),
-        (1, 0) => "1 clip, no problems".into(),
-        (n, 0) => format!("{} clips, no problems", count(n)),
+        (0, _) => luna_report::NO_CLIPS.into(),
+        (n, 0) => no_problems(n),
         (1, _) => "The clip needs attention".into(),
         (n, p) => format!("{} of {} clips need attention", count(p), count(n)),
     }

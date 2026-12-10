@@ -15,9 +15,63 @@ pub(crate) enum ImageRef<'a> {
     Thumb(&'a [u8]),
 }
 
+/// The report's title when Settings has no production name, and the line
+/// under the production name when it has one.
+pub const CAMERA_REPORT: &str = "Camera report";
+/// What a report with no clips says, and the app's summary of that run.
+pub const NO_CLIPS: &str = "No camera clips in this folder";
+
+/// The report's colours, as `#rrggbb`. One accent: the tungsten of camera
+/// tape; coral only for problems.
+#[derive(Serialize)]
+pub(crate) struct Palette {
+    pub paper: &'static str,
+    pub ink: &'static str,
+    pub graphite: &'static str,
+    pub faint: &'static str,
+    pub hairline: &'static str,
+    pub band: &'static str,
+    pub tape: &'static str,
+    pub tape_ink: &'static str,
+    pub tungsten: &'static str,
+    pub problem: &'static str,
+}
+
+impl Palette {
+    /// Light is for paper, dark for screens on set.
+    fn of(theme: ReportTheme) -> Self {
+        let dark = theme == ReportTheme::Dark;
+        let pick = |light, dark_colour| if dark { dark_colour } else { light };
+        Self {
+            paper: pick("#ffffff", "#14161a"),
+            ink: pick("#17191c", "#eceff3"),
+            graphite: pick("#5b626c", "#a3abb6"),
+            faint: pick("#a2a8b0", "#6f7783"),
+            hairline: pick("#dadde2", "#2a2f37"),
+            band: pick("#f1f2f4", "#1d2127"),
+            tape: "#e9a640",
+            tape_ink: "#241703",
+            tungsten: pick("#94590a", "#f2b75e"),
+            problem: pick("#b3402e", "#f2806f"),
+        }
+    }
+}
+
+/// The words under the summary's figures, singular or plural to match.
+#[derive(Serialize)]
+pub(crate) struct StatLabels {
+    pub cameras: &'static str,
+    pub cards: &'static str,
+    pub clips: &'static str,
+}
+
 #[derive(Serialize)]
 pub(crate) struct View {
     pub theme: ReportTheme,
+    pub palette: Palette,
+    pub stat_labels: StatLabels,
+    /// Shown in place of the cameras when there are none.
+    pub no_clips: &'static str,
     /// The production name, or "Camera report" when Settings has none.
     pub title: String,
     /// "Camera report" under a production name; absent when it is the title.
@@ -130,12 +184,20 @@ pub(crate) fn build(report: &Report, image_ref: &mut dyn FnMut(ImageRef) -> Stri
         .collect();
 
     let (title, subtitle) = match &h.production {
-        Some(p) => (p.clone(), Some("Camera report".to_owned())),
-        None => ("Camera report".to_owned(), None),
+        Some(p) => (p.clone(), Some(CAMERA_REPORT.to_owned())),
+        None => (CAMERA_REPORT.to_owned(), None),
     };
 
+    let one_or = |n: usize, one, many| if n == 1 { one } else { many };
     View {
         theme: report.theme,
+        palette: Palette::of(report.theme),
+        stat_labels: StatLabels {
+            cameras: one_or(totals.cameras, "Camera", "Cameras"),
+            cards: one_or(totals.cards, "Card", "Cards"),
+            clips: one_or(totals.clips, "Clip", "Clips"),
+        },
+        no_clips: NO_CLIPS,
         title,
         subtitle,
         header: HeaderView {

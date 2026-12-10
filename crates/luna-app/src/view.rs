@@ -149,8 +149,7 @@ fn done_summary(summary: &str, p: &Progress) -> String {
         return summary.trim().to_owned();
     }
     match p.clips_total {
-        Some(1) => strings::ONE_CLIP_NO_PROBLEMS.into(),
-        Some(n) => strings::clips_no_problems(&count(n)),
+        Some(n) => luna_core::run::no_problems(n),
         None => strings::NO_PROBLEMS.into(),
     }
 }
@@ -285,7 +284,7 @@ mod tests {
             },
         );
         f.apply(run, RunEvent::Finished(outcome("")));
-        assert_eq!(main_view(&f).summary, strings::clips_no_problems("12"));
+        assert_eq!(main_view(&f).summary, "12 clips, no problems");
     }
 
     #[test]

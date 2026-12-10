@@ -8,27 +8,20 @@
 {{ font_faces|safe }}
   /* Same design as the PDF: print first, one tungsten accent (camera tape), coral for problems. */
   :root {
-    --paper: #ffffff;
-    --ink: #17191c;
-    --graphite: #5b626c;
-    --faint: #a2a8b0;
-    --hairline: #dadde2;
-    --band: #f1f2f4;
-    --tape: #e9a640;
-    --tape-ink: #241703;
-    --tungsten: #94590a;
-    --problem: #b3402e;
+    /* The theme's colours, chosen in src/view.rs for this and the PDF. */
+    --paper: {{ v.palette.paper }};
+    --ink: {{ v.palette.ink }};
+    --graphite: {{ v.palette.graphite }};
+    --faint: {{ v.palette.faint }};
+    --hairline: {{ v.palette.hairline }};
+    --band: {{ v.palette.band }};
+    --tape: {{ v.palette.tape }};
+    --tape-ink: {{ v.palette.tape_ink }};
+    --tungsten: {{ v.palette.tungsten }};
+    --problem: {{ v.palette.problem }};
     --thumb: 13.5rem;
   }
   :root.dark {
-    --paper: #14161a;
-    --ink: #eceff3;
-    --graphite: #a3abb6;
-    --faint: #6f7783;
-    --hairline: #2a2f37;
-    --band: #1d2127;
-    --tungsten: #f2b75e;
-    --problem: #f2806f;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -144,15 +137,15 @@
 </header>
 
 <section class="stats" aria-label="Summary">
-  <div class="stat"><strong>{{ v.totals.cameras }}</strong><span>{% if v.totals.cameras == 1 %}Camera{% else %}Cameras{% endif %}</span></div>
-  <div class="stat"><strong>{{ v.totals.cards }}</strong><span>{% if v.totals.cards == 1 %}Card{% else %}Cards{% endif %}</span></div>
-  <div class="stat"><strong>{{ v.totals.clips }}</strong><span>{% if v.totals.clips == 1 %}Clip{% else %}Clips{% endif %}</span></div>
+  <div class="stat"><strong>{{ v.totals.cameras }}</strong><span>{{ v.stat_labels.cameras }}</span></div>
+  <div class="stat"><strong>{{ v.totals.cards }}</strong><span>{{ v.stat_labels.cards }}</span></div>
+  <div class="stat"><strong>{{ v.totals.clips }}</strong><span>{{ v.stat_labels.clips }}</span></div>
   <div class="stat"><strong>{{ v.total_size }}</strong><span>Data</span></div>
   {% if v.show_problems %}<div class="stat{% if v.totals.clips_with_problems > 0 %} problem{% endif %}"><strong>{{ v.totals.clips_with_problems }}</strong><span>Need attention</span></div>{% endif %}
   <div class="stat source"><strong>{{ v.source_root }}</strong><span>Source</span></div>
 </section>
 
-{% if v.cameras.is_empty() %}<p>No camera clips in this folder.</p>{% endif %}
+{% if v.cameras.is_empty() %}<p>{{ v.no_clips }}.</p>{% endif %}
 {% for camera in v.cameras %}
 <section>
   <h2 class="camera"><span class="tape">Camera {{ camera.name }}</span><span class="muted">{{ camera.summary }}</span></h2>

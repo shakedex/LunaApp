@@ -23,13 +23,7 @@ pub fn source_unreadable(path: &Path, error: impl Display) -> String {
 
 /// A count that isn't known yet.
 pub const NO_COUNT: &str = "–";
-pub const ONE_CLIP_NO_PROBLEMS: &str = "1 clip, no problems";
 pub const NO_PROBLEMS: &str = "No problems";
-
-/// `clips` is already formatted, e.g. "1,204".
-pub fn clips_no_problems(clips: &str) -> String {
-    format!("{clips} clips, no problems")
-}
 
 pub fn clips_not_decoded(clips: usize) -> String {
     match clips {
