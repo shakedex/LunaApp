@@ -31,7 +31,11 @@ fn main() {
     let (container, probe) = match kind {
         "xocn" => (
             Container::Mxf,
-            common::probe(Codec::XOcn, FrameIndex::DecoderOwned, Default::default()),
+            common::probe(
+                Codec::XOcn(None),
+                FrameIndex::DecoderOwned,
+                Default::default(),
+            ),
         ),
         "crm" | "braw" | "r3d" | "nev" => {
             let container = match kind {

@@ -37,7 +37,11 @@ fn mosaic_mean(f: &Frame) -> f64 {
 fn xocn(rel: &str, expect_width: u32) {
     let Some(path) = corpus(rel) else { return };
     let clip = files(Container::Mxf, &path);
-    let p = probe(Codec::XOcn, FrameIndex::DecoderOwned, Default::default());
+    let p = probe(
+        Codec::XOcn(None),
+        FrameIndex::DecoderOwned,
+        Default::default(),
+    );
     // first, middle, last, and one past the end (clamped)
     let out = decode_frames(&clip, &p, &[0, 10, u64::MAX], 640);
     assert_eq!(out.len(), 3);
