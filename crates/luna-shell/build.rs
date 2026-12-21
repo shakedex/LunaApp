@@ -7,6 +7,7 @@ fn main() {
             .flag("-fobjc-arc")
             .compile("luna_shell");
         println!("cargo:rustc-link-lib=framework=AppKit");
+        println!("cargo:rustc-link-lib=framework=CoreServices");
         println!("cargo:rustc-link-lib=framework=Foundation");
     }
 }

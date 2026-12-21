@@ -8,9 +8,10 @@
 //! - Windows: a `DropTarget` verb. Explorer passes the whole selection as one
 //!   data object to Luna's COM class. A running Luna has registered that class
 //!   ([`listen`]), so COM reaches it; otherwise COM starts `Luna.exe -Embedding`.
-//! - macOS: a Quick Action in `~/Library/Services` runs `open -a Luna` with the
-//!   folders; macOS delivers them to the running Luna as one "open documents"
-//!   event, or starts it.
+//! - macOS: Luna's Finder extension puts the entry in Finder's own menu and
+//!   opens Luna with the folders; macOS delivers them to the running Luna as
+//!   one "open documents" event, or starts it. Adding and removing the entry
+//!   turns the extension on and off.
 
 use std::io;
 use std::path::PathBuf;
@@ -22,6 +23,9 @@ mod windows;
 
 /// The entry's label in the menu.
 pub const LABEL: &str = "Create Luna report";
+
+/// The bundle identifier of Luna's Finder extension (macOS), under Luna's own.
+pub const FINDER_EXTENSION: &str = "co.shaked.luna.finder";
 
 /// Whether the entry is in this user's right-click menu.
 pub fn installed() -> bool {

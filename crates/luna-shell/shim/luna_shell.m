@@ -1,7 +1,8 @@
 // macOS: hands Luna the folders macOS opens it with ("open documents"), from
-// the Quick Action's `open -a Luna <folders>`, Finder or the Dock. One call per
-// event, with every folder in it, on the main thread.
+// Luna's Finder extension (finder/LunaFinder.m), `open -a Luna <folders>` or
+// the Dock. One call per event, with every folder in it, on the main thread.
 #import <Cocoa/Cocoa.h>
+#import <CoreServices/CoreServices.h>
 
 typedef void (*luna_open_cb)(const char *const *paths, size_t count);
 
@@ -60,7 +61,16 @@ void luna_shell_listen(luna_open_cb cb) {
              object:nil];
 }
 
-// Has the Services menu pick up a Quick Action added or removed just now.
+// Tells LaunchServices about this copy of Luna, and so about the Finder
+// extension inside it. 0 when it took it in.
+int luna_shell_register_app(const char *path) {
+    NSURL *url = [NSURL fileURLWithFileSystemRepresentation:path
+                                                isDirectory:YES
+                                              relativeToURL:nil];
+    return LSRegisterURL((__bridge CFURLRef)url, true);
+}
+
+// Has the Services menu drop a Quick Action removed just now.
 void luna_shell_refresh_services(void) {
     NSUpdateDynamicServices();
 }
