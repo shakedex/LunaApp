@@ -4,6 +4,10 @@
 
 Decoders: luna-decoders `b67bb61`.
 
+## 2026.12.1 — 2026-12-21
+
+Tag `v2026.12.1`. Decoders: luna-decoders `b67bb61`.
+
 - **New:** Sony FX5 X-OCN thumbnails in Sony's FX5 colour. Pre-production FX5 clips,
   which name the camera `MODEL-NAME`, keep the generic S-Gamut3 colour.
 - **New:** Sony X-OCN clips show their grade in the Codec column: X-OCN ST, LT, XT, C1 or
