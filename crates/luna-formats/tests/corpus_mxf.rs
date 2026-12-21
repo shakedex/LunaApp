@@ -5,7 +5,8 @@ use std::path::PathBuf;
 
 use luna_formats::{
     Audio, ByteRange, ClipFiles, ClipMeta, Codec, ColourHint, Container, FrameIndex, Gamut,
-    PictureLayout, ProResProfile, Probe, Rational, SidecarKind, Timecode, Transfer, probe,
+    PictureLayout, ProResProfile, Probe, Rational, SidecarKind, Timecode, Transfer, XOcnGrade,
+    probe,
 };
 
 fn probe_corpus(rel: &str, sidecar: Option<(SidecarKind, &str)>) -> Option<Probe> {
@@ -326,7 +327,7 @@ fn burano_xocn_with_xml() {
     ) else {
         return;
     };
-    assert_eq!(p.codec, Codec::XOcn);
+    assert_eq!(p.codec, Codec::XOcn(Some(XOcnGrade::Lt)));
     assert_eq!(
         p.meta,
         ClipMeta {
@@ -371,7 +372,7 @@ fn venice_xocn_with_xml() {
     ) else {
         return;
     };
-    assert_eq!(p.codec, Codec::XOcn);
+    assert_eq!(p.codec, Codec::XOcn(Some(XOcnGrade::Lt)));
     assert_eq!(
         p.meta,
         ClipMeta {
@@ -413,7 +414,7 @@ fn venice2_xocn_anamorphic_truncated() {
     let Some(p) = probe_corpus("P_CAM/VENICE 2 8K 1.8x Anamorphic.mxf", None) else {
         return;
     };
-    assert_eq!(p.codec, Codec::XOcn);
+    assert_eq!(p.codec, Codec::XOcn(Some(XOcnGrade::St)));
     assert_eq!(
         p.meta,
         ClipMeta {
@@ -536,4 +537,38 @@ fn canon_c50_xf_avc() {
         (240, br(6_312_980, 337_646), br(179_702_804, 1_151_799))
     );
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+}
+
+/// The grade from byte 14 of the essence coding label, on the grades the
+/// corpus clips above don't cover. RAW Viewer names these clips the same.
+#[test]
+fn xocn_grade_from_the_essence_label() {
+    for (rel, grade, label) in [
+        (
+            "../new_cameras/venice/A006C010_201031JD-XT.mxf",
+            XOcnGrade::Xt,
+            "X-OCN XT",
+        ),
+        (
+            "../new_cameras/fx5/VP_FX5_X-OCN_5K_24P_OpenGate.mxf",
+            XOcnGrade::Lt,
+            "X-OCN LT",
+        ),
+        (
+            "../new_cameras/fx5/VP_FX5_X-OCN_5K_60P.mxf",
+            XOcnGrade::C1,
+            "X-OCN C1",
+        ),
+        (
+            "../new_cameras/fx5/XOCN_RAW_C2_24FPS_WHOISMATT.mxf",
+            XOcnGrade::C2,
+            "X-OCN C2",
+        ),
+    ] {
+        let Some(p) = probe_corpus(rel, None) else {
+            continue;
+        };
+        assert_eq!(p.codec, Codec::XOcn(Some(grade)), "{rel}");
+        assert_eq!(p.codec.label(), label, "{rel}");
+    }
 }

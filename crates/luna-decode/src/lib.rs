@@ -311,7 +311,7 @@ impl Backend {
 
 fn backend_for(clip: &ClipFiles, probe: &Probe) -> Backend {
     match (&probe.codec, clip.container) {
-        (Codec::XOcn, _) => Backend::XOcn,
+        (Codec::XOcn(_), _) => Backend::XOcn,
         (Codec::CinemaRawLight, _) | (_, Container::Crm) => Backend::Crm,
         (Codec::Braw, _) | (_, Container::Braw) => Backend::Braw,
         (Codec::Redcode | Codec::NRaw | Codec::R3dNe, _) | (_, Container::R3d | Container::Nev) => {
@@ -488,7 +488,7 @@ mod tests {
     fn picks_backend_from_codec_and_container() {
         let mxf = clip(Container::Mxf, "a.mxf");
         let mov = clip(Container::QuickTime, "a.mov");
-        assert_eq!(backend_for(&mxf, &probe(Codec::XOcn)), Backend::XOcn);
+        assert_eq!(backend_for(&mxf, &probe(Codec::XOcn(None))), Backend::XOcn);
         assert_eq!(backend_for(&mxf, &probe(Codec::ArriRaw)), Backend::Arri);
         assert_eq!(backend_for(&mxf, &probe(Codec::ArriRawHde)), Backend::Arri);
         assert_eq!(backend_for(&mxf, &probe(Codec::ArriCore)), Backend::Arri);
@@ -639,7 +639,7 @@ mod tests {
     fn no_positions_no_work() {
         let out = decode_frames(
             &clip(Container::Mxf, "missing.mxf"),
-            &probe(Codec::XOcn),
+            &probe(Codec::XOcn(None)),
             &[],
             640,
         );
@@ -649,7 +649,7 @@ mod tests {
     #[test]
     fn missing_files_fail_every_position_without_panicking() {
         for (container, codec) in [
-            (Container::Mxf, Codec::XOcn),
+            (Container::Mxf, Codec::XOcn(None)),
             (Container::Crm, Codec::CinemaRawLight),
             (Container::Mxf, Codec::ProRes(ProResProfile::Hq)),
             (Container::Mxf, Codec::ArriRaw),

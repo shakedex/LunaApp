@@ -6,6 +6,8 @@ Decoders: luna-decoders `b67bb61`.
 
 - **New:** Sony FX5 X-OCN thumbnails in Sony's FX5 colour. Pre-production FX5 clips,
   which name the camera `MODEL-NAME`, keep the generic S-Gamut3 colour.
+- **New:** Sony X-OCN clips show their grade in the Codec column: X-OCN ST, LT, XT, C1 or
+  C2.
 - **Changed:** On the Mac, "Create Luna report" is in Finder's right-click menu itself
   instead of under Quick Actions, through a Finder extension inside Luna. Settings →
   Right-click menu turns the extension on and off. If you turned on the Quick Action in

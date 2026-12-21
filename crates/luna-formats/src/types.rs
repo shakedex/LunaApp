@@ -64,7 +64,8 @@ pub struct ClipFiles {
 pub enum Codec {
     ProRes(ProResProfile),
     ProResRaw,
-    XOcn,
+    /// Sony X-OCN, with its grade when the essence label names it.
+    XOcn(Option<XOcnGrade>),
     ArriRaw,
     /// ARRIRAW in Codex High Density Encoding (lossless).
     ArriRawHde,
@@ -80,6 +81,16 @@ pub enum Codec {
     CinemaRawLight,
     /// Anything else, named as the container names it.
     Other(String),
+}
+
+/// Sony X-OCN grade: XT, ST and LT, and the compact C1 and C2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum XOcnGrade {
+    St,
+    Lt,
+    Xt,
+    C1,
+    C2,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,7 +119,17 @@ impl Codec {
                 }
             ),
             Codec::ProResRaw => "ProRes RAW".into(),
-            Codec::XOcn => "X-OCN".into(),
+            Codec::XOcn(None) => "X-OCN".into(),
+            Codec::XOcn(Some(g)) => format!(
+                "X-OCN {}",
+                match g {
+                    XOcnGrade::St => "ST",
+                    XOcnGrade::Lt => "LT",
+                    XOcnGrade::Xt => "XT",
+                    XOcnGrade::C1 => "C1",
+                    XOcnGrade::C2 => "C2",
+                }
+            ),
             Codec::ArriRaw => "ARRIRAW".into(),
             Codec::ArriRawHde => "ARRIRAW HDE".into(),
             Codec::ArriCore => "ARRICORE".into(),

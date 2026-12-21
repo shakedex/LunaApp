@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
-use luna_formats::{ClipFiles, Codec, Container, Gamut, ProResProfile, Probe, Transfer, probe};
+use luna_formats::{
+    ClipFiles, Codec, Container, Gamut, ProResProfile, Probe, Transfer, XOcnGrade, probe,
+};
 
 fn fixture(name: &str) -> Probe {
     let main = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -68,7 +70,7 @@ fn mini_lf_prores() {
 #[test]
 fn burano_xocn() {
     let p = fixture("burano_xocn_header.bin");
-    assert_eq!(p.codec, Codec::XOcn);
+    assert_eq!(p.codec, Codec::XOcn(Some(XOcnGrade::Lt)));
     let m = &p.meta;
     assert_eq!(s(&m.camera_make), Some("Sony"));
     // Identification names the recorder, not the camera.
@@ -83,7 +85,7 @@ fn burano_xocn() {
 #[test]
 fn venice2_xocn_anamorphic() {
     let p = fixture("venice2_xocn_header.bin");
-    assert_eq!(p.codec, Codec::XOcn);
+    assert_eq!(p.codec, Codec::XOcn(Some(XOcnGrade::St)));
     assert_eq!(p.meta.frame_count, Some(718));
     assert_eq!((p.meta.width, p.meta.height), (Some(8640), Some(5760)));
     let par = p.layout.pixel_aspect.unwrap();

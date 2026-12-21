@@ -1,7 +1,7 @@
 //! What the descriptor's universal labels mean: codec, transfer, primaries.
 
 use super::klv::Ul;
-use crate::types::{Codec, Gamut, ProResProfile, Transfer};
+use crate::types::{Codec, Gamut, ProResProfile, Transfer, XOcnGrade};
 
 const SMPTE: [u8; 4] = [0x06, 0x0e, 0x2b, 0x34];
 
@@ -52,9 +52,17 @@ pub(crate) fn codec(coding: Option<&Ul>, container: Option<&Ul>, element: Option
         if at(c, 8, &[0x04, 0x01, 0x02, 0x02, 0x03, 0x0a]) {
             return Codec::ArriCore;
         }
-        // Sony X-OCN: 0e 06 04 01 02 06 …
+        // Sony X-OCN: 0e 06 04 01 02 06 gg, gg the grade as seen on VENICE,
+        // VENICE 2, BURANO and FX5 clips. An unseen byte names no grade.
         if at(c, 8, &[0x0e, 0x06, 0x04, 0x01, 0x02, 0x06]) {
-            return Codec::XOcn;
+            return Codec::XOcn(match c.0[14] {
+                0x05 => Some(XOcnGrade::St),
+                0x06 => Some(XOcnGrade::Lt),
+                0x07 => Some(XOcnGrade::Xt),
+                0x08 => Some(XOcnGrade::C1),
+                0x09 => Some(XOcnGrade::C2),
+                _ => None,
+            });
         }
         // ST 381-3 MPEG-4 AVC: 04 01 02 02 01 31 (long GOP) / 32 (intra)
         if at(c, 8, &[0x04, 0x01, 0x02, 0x02, 0x01]) && matches!(c.0[13], 0x31 | 0x32) {
@@ -78,7 +86,7 @@ pub(crate) fn codec(coding: Option<&Ul>, container: Option<&Ul>, element: Option
             return Codec::Other("ProRes".into());
         }
         if at(c, 8, &[0x0e, 0x06, 0x0d, 0x03, 0x02]) {
-            return Codec::XOcn;
+            return Codec::XOcn(None);
         }
     }
     if let Some(k) = element {
@@ -193,8 +201,19 @@ mod tests {
 
     #[test]
     fn vendor_codecs() {
-        let xocn = ul("060e2b34040101060e06040102060601");
-        assert_eq!(codec(Some(&xocn), None, None), Codec::XOcn);
+        for (byte, grade, label) in [
+            ("05", Some(XOcnGrade::St), "X-OCN ST"),
+            ("06", Some(XOcnGrade::Lt), "X-OCN LT"),
+            ("07", Some(XOcnGrade::Xt), "X-OCN XT"),
+            ("08", Some(XOcnGrade::C1), "X-OCN C1"),
+            ("09", Some(XOcnGrade::C2), "X-OCN C2"),
+            ("0a", None, "X-OCN"),
+        ] {
+            let xocn = ul(&format!("060e2b34040101060e0604010206{byte}01"));
+            let c = codec(Some(&xocn), None, None);
+            assert_eq!(c, Codec::XOcn(grade), "{byte}");
+            assert_eq!(c.label(), label, "{byte}");
+        }
         let avc = ul("060e2b340401010a0401020201323001");
         assert_eq!(codec(Some(&avc), None, None), Codec::H264);
         let hevc = ul("060e2b340401010d0401020201452001");
