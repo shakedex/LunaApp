@@ -533,6 +533,15 @@ fn sidecar_values_fill_gaps() {
     .unwrap();
     assert_eq!(p.meta.camera_model.as_deref(), Some("BURANO"));
     assert_eq!(p.meta.camera_serial.as_deref(), Some("42"));
+    // NonRealTimeMeta 2.30 (FX5) names the camera letter and reel.
+    let xml = r#"<NonRealTimeMeta><UserDescriptiveMetadata><Meta name="CameraIndex" content="A"/><Meta name="Reel" content="004"/></UserDescriptiveMetadata></NonRealTimeMeta>"#;
+    let p = probe_source(
+        Cursor::new(build(Opts::default()).bytes),
+        &[(SidecarKind::SonyXml, xml.to_string())],
+    )
+    .unwrap();
+    assert_eq!(p.meta.embedded_camera_id.as_deref(), Some("A"));
+    assert_eq!(p.meta.embedded_reel.as_deref(), Some("A004"));
     let p = probe_source(
         Cursor::new(build(Opts::default()).bytes),
         &[(SidecarKind::SonyXml, "garbage".into())],

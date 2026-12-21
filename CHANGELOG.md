@@ -10,6 +10,9 @@ Decoders: luna-decoders `ee114b6`.
   2026.12.0, Luna swaps it for the extension when it first opens.
 - **Fixed:** On the Mac, Luna's icon showed as coloured noise at small sizes, such as
   Finder's list view and Spotlight.
+- **Fixed:** Sony FX5 X-OCN clips take their camera letter and reel from the clip
+  (camera A, reel A004), so renamed files still group by camera and card. They showed
+  the folder name.
 
 ## 2026.12.0 — 2026-12-10
 

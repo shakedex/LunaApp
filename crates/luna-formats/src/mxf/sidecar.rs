@@ -32,6 +32,10 @@ pub(crate) struct SonyXml {
     pub look_gamma: Option<String>,
     pub look_primaries: Option<String>,
     pub camera_attributes: Option<String>,
+    /// `UserDescriptiveMetadata` (NonRealTimeMeta 2.30, FX5): the camera letter.
+    pub camera_index: Option<String>,
+    /// `UserDescriptiveMetadata` reel number, e.g. "004".
+    pub reel: Option<String>,
 }
 
 fn attr(n: roxmltree::Node, name: &str) -> Option<String> {
@@ -132,12 +136,30 @@ pub(crate) fn parse_sony(xml: &str) -> Option<SonyXml> {
                     "ISOSensitivity" => x.iso = Some(v),
                     "NeutralDensityFilterWheelSetting" => x.nd = Some(v),
                     "ShutterSpeed_Angle" => x.shutter_angle = number_prefix(&v),
+                    // NonRealTimeMeta 2.30 writes the RDD 18 value: 1/60 degree.
+                    "ShutterSpeedAngle" => {
+                        x.shutter_angle = if v.ends_with("deg") {
+                            number_prefix(&v)
+                        } else {
+                            v.parse::<u32>().ok().map(|a| a as f64 / 60.0)
+                        }
+                    }
                     "WhiteBalance" => x.white_balance = Some(v),
                     "CaptureGammaEquation" => x.capture_gamma = Some(v),
                     "CaptureColorPrimaries" => x.capture_primaries = Some(v),
                     "GammaForLook" => x.look_gamma = Some(v),
                     "ColorForLook" => x.look_primaries = Some(v),
                     "CameraAttributes" => x.camera_attributes = Some(v),
+                    _ => {}
+                }
+            }
+            "Meta" => {
+                let Some(v) = attr(n, "content") else {
+                    continue;
+                };
+                match n.attribute("name").unwrap_or("") {
+                    "CameraIndex" => x.camera_index = Some(v),
+                    "Reel" => x.reel = Some(v),
                     _ => {}
                 }
             }
@@ -254,6 +276,32 @@ mod tests {
         assert_eq!(x.capture_gamma.as_deref(), Some("scene-linear"));
         assert!(parse_sony("<x/>").is_none());
         assert!(parse_sony("not xml").is_none());
+    }
+
+    /// NonRealTimeMeta 2.30 as the FX5 embeds it (pre-production firmware).
+    const SONY_230: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<NonRealTimeMeta xmlns="urn:schemas-professionalDisc:nonRealTimeMeta:ver.2.30">
+  <AcquisitionRecord>
+    <Group name="CameraUnitMetadataSet">
+      <Item name="ShutterSpeedAngle" value="12960"/>
+    </Group>
+  </AcquisitionRecord>
+  <UserDescriptiveMetadata>
+    <Meta name="CameraIndex" content="A"/>
+    <Meta name="Reel" content="004"/>
+    <Meta name="Scene" content=""/>
+    <Meta name="Shot" content="012"/>
+  </UserDescriptiveMetadata>
+</NonRealTimeMeta>"#;
+
+    #[test]
+    fn sony_230_fields() {
+        let x = parse_sony(SONY_230).unwrap();
+        assert_eq!(x.shutter_angle, Some(216.0));
+        assert_eq!(x.camera_index.as_deref(), Some("A"));
+        assert_eq!(x.reel.as_deref(), Some("004"));
+        let x = parse_sony(&SONY_230.replace("12960", "180.00deg")).unwrap();
+        assert_eq!(x.shutter_angle, Some(180.0));
     }
 
     #[test]
