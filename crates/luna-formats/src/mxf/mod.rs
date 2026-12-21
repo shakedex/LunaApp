@@ -932,6 +932,11 @@ fn sony_xml_meta(x: &sidecar::SonyXml, v: &mut Vendor) {
             .and_then(display::nd_from_transmittance),
     );
     set(&mut v.shutter, x.shutter_angle.and_then(display::angle));
+    set(&mut v.camera_id, x.camera_index.clone());
+    set(
+        &mut v.reel,
+        sony_reel(x.camera_index.as_deref(), x.reel.as_deref()),
+    );
     if v.start_tc.is_none() {
         v.start_tc = x.start_tc;
     }
@@ -952,6 +957,17 @@ fn sony_xml_meta(x: &sidecar::SonyXml, v: &mut Vendor) {
         } else {
             v.utc_date = Some(s);
         }
+    }
+}
+
+/// The reel as Sony's clip names spell it: camera letter and reel number
+/// ("A" + "004" → "A004", as in `A004C012`). A reel that isn't a bare number
+/// stays as written.
+fn sony_reel(camera: Option<&str>, reel: Option<&str>) -> Option<String> {
+    let reel = reel?;
+    match camera {
+        Some(c) if reel.bytes().all(|b| b.is_ascii_digit()) => Some(format!("{c}{reel}")),
+        _ => Some(reel.to_string()),
     }
 }
 
