@@ -315,7 +315,7 @@ checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 [[package]]
 name = "arri"
 version = "0.1.0"
-source = "git+https://github.com/shakedex/luna-decoders?rev=ee114b6847bc35140174931071d9230d17c9b2fb#ee114b6847bc35140174931071d9230d17c9b2fb"
+source = "git+https://github.com/shakedex/luna-decoders?rev=b67bb61b4c023e88dbae19253eac846d0c1377f6#b67bb61b4c023e88dbae19253eac846d0c1377f6"
 dependencies = [
  "oxideav-jpegxs",
  "tracing",
@@ -324,7 +324,7 @@ dependencies = [
 [[package]]
 name = "arri-look"
 version = "0.1.0"
-source = "git+https://github.com/shakedex/luna-decoders?rev=ee114b6847bc35140174931071d9230d17c9b2fb#ee114b6847bc35140174931071d9230d17c9b2fb"
+source = "git+https://github.com/shakedex/luna-decoders?rev=b67bb61b4c023e88dbae19253eac846d0c1377f6#b67bb61b4c023e88dbae19253eac846d0c1377f6"
 dependencies = [
  "tracing",
 ]
@@ -763,7 +763,7 @@ dependencies = [
 [[package]]
 name = "braw"
 version = "0.1.0"
-source = "git+https://github.com/shakedex/luna-decoders?rev=ee114b6847bc35140174931071d9230d17c9b2fb#ee114b6847bc35140174931071d9230d17c9b2fb"
+source = "git+https://github.com/shakedex/luna-decoders?rev=b67bb61b4c023e88dbae19253eac846d0c1377f6#b67bb61b4c023e88dbae19253eac846d0c1377f6"
 dependencies = [
  "cc",
  "tracing",
@@ -1258,7 +1258,7 @@ checksum = "790eea4361631c5e7d22598ecd5723ff611904e3344ce8720784c93e3d83d40b"
 [[package]]
 name = "crm"
 version = "0.1.0"
-source = "git+https://github.com/shakedex/luna-decoders?rev=ee114b6847bc35140174931071d9230d17c9b2fb#ee114b6847bc35140174931071d9230d17c9b2fb"
+source = "git+https://github.com/shakedex/luna-decoders?rev=b67bb61b4c023e88dbae19253eac846d0c1377f6#b67bb61b4c023e88dbae19253eac846d0c1377f6"
 dependencies = [
  "tracing",
 ]
@@ -5121,7 +5121,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 [[package]]
 name = "proresraw-ffmpeg"
 version = "0.1.0"
-source = "git+https://github.com/shakedex/luna-decoders?rev=ee114b6847bc35140174931071d9230d17c9b2fb#ee114b6847bc35140174931071d9230d17c9b2fb"
+source = "git+https://github.com/shakedex/luna-decoders?rev=b67bb61b4c023e88dbae19253eac846d0c1377f6#b67bb61b4c023e88dbae19253eac846d0c1377f6"
 dependencies = [
  "libloading 0.9.1",
  "tracing",
@@ -6152,7 +6152,7 @@ dependencies = [
 [[package]]
 name = "sony-look"
 version = "0.1.0"
-source = "git+https://github.com/shakedex/luna-decoders?rev=ee114b6847bc35140174931071d9230d17c9b2fb#ee114b6847bc35140174931071d9230d17c9b2fb"
+source = "git+https://github.com/shakedex/luna-decoders?rev=b67bb61b4c023e88dbae19253eac846d0c1377f6#b67bb61b4c023e88dbae19253eac846d0c1377f6"
 dependencies = [
  "tracing",
 ]
@@ -8576,7 +8576,7 @@ checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
 [[package]]
 name = "xocn"
 version = "0.1.0"
-source = "git+https://github.com/shakedex/luna-decoders?rev=ee114b6847bc35140174931071d9230d17c9b2fb#ee114b6847bc35140174931071d9230d17c9b2fb"
+source = "git+https://github.com/shakedex/luna-decoders?rev=b67bb61b4c023e88dbae19253eac846d0c1377f6#b67bb61b4c023e88dbae19253eac846d0c1377f6"
 dependencies = [
  "tracing",
 ]
