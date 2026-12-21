@@ -56,6 +56,9 @@ const SPARKLE_SHA256: &str = "c2bf58aa8387266ac179357b1415d6f2635f044da8be41042a
 /// The notarytool keychain profile when `LUNA_NOTARY_PROFILE` isn't set.
 const NOTARY_PROFILE: &str = "luna-notary";
 
+/// Luna's Finder extension: its source, Info.plist and entitlements.
+const FINDER_SOURCE: &str = "crates/luna-shell/finder";
+
 /// Every file a release carries, both platforms; the GitHub release is a
 /// draft until all of them are on it.
 fn release_assets(version: &str) -> [String; 5] {
@@ -596,8 +599,38 @@ fn assemble_macos(
         &sparkle.join("LICENSE"),
         &resources.join("Sparkle-LICENSE.txt"),
     )?;
+    finder_extension(root, &contents, version)?;
 
     Ok(app)
+}
+
+/// Luna's Finder extension (`crates/luna-shell/finder`): "Create Luna report"
+/// in Finder's own right-click menu. Off until Settings turns it on.
+fn finder_extension(root: &Path, contents: &Path, version: &str) -> Result {
+    let source = root.join(FINDER_SOURCE);
+    let appex = contents.join("PlugIns/LunaFinder.appex/Contents");
+    let macos = appex.join("MacOS");
+    fs::create_dir_all(&macos).map_err(|e| format!("create {}: {e}", macos.display()))?;
+    write(
+        &appex.join("Info.plist"),
+        &finder_info_plist(&read(&source.join("Info.plist"))?, version),
+    )?;
+    // An app extension's executable starts in Foundation's NSExtensionMain.
+    run(Command::new("xcrun")
+        .args(["clang", "-fobjc-arc", "-fapplication-extension", "-O2"])
+        .args(["-Wall", "-Werror"])
+        .args(["-framework", "Cocoa", "-framework", "FinderSync"])
+        .args(["-framework", "UniformTypeIdentifiers"])
+        .args(["-Wl,-e,_NSExtensionMain", "-o"])
+        .arg(macos.join("LunaFinder"))
+        .arg(source.join("LunaFinder.m")))
+}
+
+fn finder_info_plist(template: &str, version: &str) -> String {
+    template
+        .replace("{{ID}}", luna_shell::FINDER_EXTENSION)
+        .replace("{{VERSION}}", version)
+        .replace("{{LABEL}}", luna_shell::LABEL)
 }
 
 // ---- signing (macOS) ----
@@ -621,6 +654,11 @@ fn sign_app(app: &Path, identity: &str) -> Result {
         }
         if path.file_name().is_some_and(|n| n == "Downloader.xpc") {
             cmd.arg("--preserve-metadata=entitlements");
+        }
+        // App extensions run sandboxed.
+        if path.extension().is_some_and(|e| e == "appex") {
+            cmd.arg("--entitlements")
+                .arg(root().join(FINDER_SOURCE).join("LunaFinder.entitlements"));
         }
         run(cmd.arg(path))
     };
@@ -649,7 +687,7 @@ fn collect_signables(dir: &Path, files: &mut Vec<PathBuf>, bundles: &mut Vec<Pat
             match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
                 // Signed whole, so their own signatures (and the Downloader's
                 // entitlements) aren't replaced file by file first.
-                "app" | "xpc" => bundles.push(path),
+                "app" | "appex" | "xpc" => bundles.push(path),
                 "framework" => {
                     collect_signables(&path, files, bundles)?;
                     bundles.push(path);
@@ -769,6 +807,10 @@ fn staple(path: &Path) -> Result {
     run(Command::new("xcrun").args(["stapler", "staple"]).arg(path))
 }
 
+/// Luna's Info.plist. Luna takes folders (drives are folders too) as an
+/// alternate, never the default: LaunchServices passes folders from a
+/// sandboxed sender, such as the Finder extension, only to an app that takes
+/// them.
 fn info_plist(version: &str, public_key: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -785,6 +827,15 @@ fn info_plist(version: &str, public_key: &str) -> String {
     <key>CFBundleVersion</key><string>{version}</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Folder</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>public.folder</string></array>
+        </dict>
+    </array>
     <key>SUFeedURL</key><string>{MACOS_FEED_URL}</string>
     <key>SUPublicEDKey</key><string>{public_key}</string>
     <key>SUEnableAutomaticChecks</key><true/>
@@ -1104,7 +1155,27 @@ mod tests {
             "<key>SUScheduledCheckInterval</key><integer>86400</integer>",
             "<key>SUAutomaticallyUpdate</key><false/>",
             "<key>SUAllowsAutomaticUpdates</key><false/>",
+            "<key>LSItemContentTypes</key><array><string>public.folder</string></array>",
+            "<key>LSHandlerRank</key><string>Alternate</string>",
             "<key>CFBundleShortVersionString</key><string>2026.10.0</string>",
+        ] {
+            assert!(plist.contains(want), "missing {want}");
+        }
+    }
+
+    #[test]
+    fn finder_extension_sits_under_luna() {
+        let template = read(&root().join(FINDER_SOURCE).join("Info.plist")).unwrap();
+        let plist = finder_info_plist(&template, "2026.12.1");
+        assert!(!plist.contains("{{"), "a placeholder is left in {plist}");
+        let app_id = "<key>CFBundleIdentifier</key><string>co.shaked.luna</string>";
+        assert!(info_plist("2026.12.1", "K").contains(app_id));
+        assert!(luna_shell::FINDER_EXTENSION.starts_with("co.shaked.luna."));
+        for want in [
+            "<string>2026.12.1</string>",
+            luna_shell::FINDER_EXTENSION,
+            luna_shell::LABEL,
+            "<string>com.apple.FinderSync</string>",
         ] {
             assert!(plist.contains(want), "missing {want}");
         }

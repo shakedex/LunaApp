@@ -4,6 +4,13 @@
 
 Decoders: luna-decoders `ee114b6`.
 
+- **Changed:** On the Mac, "Create Luna report" is in Finder's right-click menu itself
+  instead of under Quick Actions, through a Finder extension inside Luna. Settings →
+  Right-click menu turns the extension on and off. If you turned on the Quick Action in
+  2026.12.0, Luna swaps it for the extension when it first opens.
+- **Fixed:** On the Mac, Luna's icon showed as coloured noise at small sizes, such as
+  Finder's list view and Spotlight.
+
 ## 2026.12.0 — 2026-12-10
 
 Tag `v2026.12.0`. Decoders: luna-decoders `ee114b6`.
